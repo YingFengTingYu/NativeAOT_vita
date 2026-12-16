@@ -70,3 +70,22 @@ python tests/hello.py
 ## SCE 重定位验证
 
 最终使用 workload 发布的 Hello，tests/hello.py 先在原始地址运行，再按 VitaSDK sce-elf.h 的完整 RELA 记录把两个段分别装到 0x82000000 和 0x84000000，验证跨段 Thumb MOVW/MOVT 修正。两次从包内 SELF 执行到 START 退出得到逐字节相同的帧缓冲。三个故障分支也在重定位后通过。此测试仅覆盖本构建出现的重定位类型和未压缩 SELF，未执行系统加载器。
+
+## 2026-12-16 发布回归
+
+在 ports/vita 目录以新的 PowerShell 7.7 会话依次执行以下命令。安装脚本复跑成功，ILC 源码构建通过。全套回归还覆盖非法 Title ID 拒绝并确认新输出目录里没有 VPK。
+
+```powershell
+./eng/setup.ps1
+. ./activate.ps1
+dotnet publish ./samples/Hello -c Release -o ./artifacts/publish
+# 首次执行测试先按 README 安装 Python 依赖
+./tests/smoke.ps1
+$env:PYTHONPATH = "$pwd/.tools/python"
+python tests/hello.py samples/Hello/obj/Release/net11.0-vita/vita artifacts/publish/Hello.vpk
+Get-FileHash ./artifacts/publish/Hello.vpk
+```
+
+本次 Hello.vpk 为 66,349 字节，SHA-256 为 `D5D07E019B4AFD9745D361CE4AE938908884E8B0083CF0BC67A72C77E080378E`。包内 eboot.bin 的 SHA-256 为 `9D41DCD70FA737A27ADC3B7EDFE1D60D938F388BEE6F3C2EF8F38E2AA0395C9D`。这些值用于识别本次本地产物。ZIP 条目包含时间戳，重新打包的散列可能不同。未提交 VPK、工具归档或测试二进制。
+
+当前缺少配置好的 Vita3K 或真机实测结果。尚需验证安装、模块加载、设备显示和按键。完整 NativeAOT 的内存、线程、GC 和异常支持仍需独立移植，当前无分配引导路径不能用来验证这些能力。

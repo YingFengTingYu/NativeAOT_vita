@@ -1,3 +1,21 @@
+# NativeAOT_vita
+
+[开发指南](ports/vita/README.md) · [C# Hello](ports/vita/samples/Hello/Program.cs) · [VitaSDK 接口清单](ports/vita/bindings/api.tsv) · [复现记录](ports/vita/docs/bringup.md)
+
+Windows x64 上的 .NET 11 NativeAOT 移植实验。开发分支 `codex/vita` 从 [dotnet/runtime 81b3306](https://github.com/dotnet/runtime/commit/81b3306e17ccc2f3f29c7ffa492fa03a46fca299) 开始，与 NativeAOT_libnx 采用相同的上游提交。当前支持无托管堆的 C# Hello，用专用 ILC 和 VitaSDK 生成 VPK。已在 Cortex-A9 CPU 模型中验证绘制和按键退出，Vita3K 与真机安装启动待测。
+
+```powershell
+Set-Location ports/vita
+./eng/setup.ps1
+. ./activate.ps1
+dotnet new vita -o ./artifacts/MyGame
+dotnet publish ./artifacts/MyGame -c Release -o ./artifacts/out
+```
+
+下方保留上游项目说明。
+
+---
+
 # .NET Runtime
 
 [![Build Status](https://dev.azure.com/dnceng-public/public/_apis/build/status/dotnet/runtime/runtime?branchName=main)](https://dev.azure.com/dnceng-public/public/_build/latest?definitionId=129&branchName=main)
