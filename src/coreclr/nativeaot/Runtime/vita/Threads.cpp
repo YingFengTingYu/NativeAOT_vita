@@ -12,6 +12,20 @@ extern "C" {
 
 void ShutdownVitaThread();
 
+// The ARM RhCommonStub stores the delegate context here before branching
+// to the managed reverse P/Invoke stub. Use the same emutls as managed TLS.
+static __thread intptr_t t_thunkContext;
+
+extern "C" intptr_t* RhpGetThunkData()
+{
+    return &t_thunkContext;
+}
+
+extern "C" intptr_t RhGetCurrentThunkContext()
+{
+    return t_thunkContext;
+}
+
 namespace
 {
     // GCC emutls ABI. The Vita toolchain can build without gthreads, in

@@ -173,3 +173,9 @@ VitaSDK 包 icu4c-73.2-1-vita 的库缺少 ubrk 和 usearch 接口。脚本固�
 在 app 项目里设置 VitaVerifyTimeoutSeconds，默认为 60，可选范围 1 到 3600 秒。长回放可以使用 dotnet run -c Release -p:VitaVerify=exit -p:VitaVerifyTimeoutSeconds=900。退出模式只包装托管入口和退出，避免给每次翻页增加 960×544 个像素的校验开销。独立帧哈希模式继续检查实际提交的显示内容。入口记录即使移出日志尾 400 行也会按当次随机标记保留，仍需通过安装后二进制哈希和预期退出或画面校验。
 
 2026-12-17 01:12 激活后执行 dotnet run --project samples/Hello -c Release -p:VitaVerify=52ce8745 和 dotnet run --project samples/Devices -c Release -p:VitaVerify=exit -p:VitaVerifyTimeoutSeconds=180，Vita3K 分别通过帧校验和退出码 0。
+
+## ARM32 委托回调
+
+Flipside 的 ZstdSharp 反向委托入口在链接期引用 RhGetCurrentThunkContext。01:15 确认 ARM32 RhCommonStub 向 RhpGetThunkData 返回的地址写入上下文，补入与运行时一致的线程局部存储。最小复现 tests/Delegate 直接把两个捕获不同常数的委托经 Marshal.GetFunctionPointerForDelegate 转为函数指针，又暴露 7 个缺少的跳板池符号。Vita 用 SELF 重定位的 Thumb-2 只读跳板和独立可写数据页，避免运行时生成可执行代码。每个块 256 项，最多 8 块，耗尽报告 E_OUTOFMEMORY。托管池回收单个槽位，块在进程内保留。
+
+在 ports/vita 执行 ./eng/full-runtime.ps1 -ReuseRuntime、. ./activate.ps1 和 dotnet run --project tests/Delegate -c Release -p:VitaVerify=exit。01:17:37，Vita3K NAOT00033 主线程和 Task.Run 工作线程各调用 128 次，求和分别为 8512 和 10304，返回 0。未覆盖无托管线程上下文的外部系统线程。
