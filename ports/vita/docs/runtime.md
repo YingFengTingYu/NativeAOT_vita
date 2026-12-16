@@ -56,3 +56,7 @@ Runtime/Full/CMakeLists.txt 的 ServerGC 库同时包含两个单元。以上为
 2026-12-16 通过 7 组 Cortex-A9 Unicorn 测试。测试执行 memory.elf 中的 GCToOSInterface 代码，注入 4 个内核接口，验证零初始化、非整页请求、64 KiB 对齐、重复提交、范围保护、释放失败重试、释放后拒绝访问、错误回滚以及内存压力计算。加入 gc-memory.o 后，首次部分链接保留 190 个符号。链接器提示运行时使用 32 位枚举而 VitaSDK 启动对象使用短枚举，测试仅跨越整数和指针 ABI，仍需审查后续跨模块接口。
 
 使用普通用户内存，不使用 CDRAM。依据启动时 sceKernelGetFreeMemorySize 的 size_user 估算初始可用预算。每次预留都会占用整块物理内存，部分 decommit 和 reset 会清零，只有整块 release 才归还给内核。最多跟踪 256 块。当前不支持大页、NUMA 或系统写监视。内核对对齐选项的支持和实际分配上限尚未在 Vita3K 或真机验证。
+
+## Vita GC 基础设施
+
+./eng/pal.ps1 交叉编译计时、递归互斥锁、事件标志、普通内存和上游静态 GC 选择器。./eng/runtime-link.ps1 在 2026-12-16 记录到 169 个未解析符号。PalHijack 会终止进程，仅限单个托管线程。当前内存屏障只适用于这一约束，不支持多线程 GC 或异步中断。内核事件使用单个标志位，手动复位通过带清除的轮询实现。真实调度与竞争尚未测试。
