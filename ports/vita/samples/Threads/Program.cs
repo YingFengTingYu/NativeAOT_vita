@@ -84,6 +84,38 @@ static class Program
         try { fault.GetAwaiter().GetResult(); return 9; }
         catch (InvalidOperationException e) when (e.Message == "worker") { }
         Log("AsyncLocal, timer, await, result and exception OK");
+
+        using var cancel = new CancellationTokenSource();
+        var pending = Task.Delay(Timeout.Infinite, cancel.Token);
+        cancel.CancelAfter(15);
+        try { pending.GetAwaiter().GetResult(); return 10; }
+        catch (OperationCanceledException e) when (e.CancellationToken == cancel.Token) { }
+        if (!pending.IsCanceled) return 11;
+
+        using var signal = new AutoResetEvent(false);
+        using var finish = new ManualResetEvent(false);
+        WaitHandle[] events = [finish, signal];
+        if (WaitHandle.WaitAny(events, 15) != WaitHandle.WaitTimeout) return 12;
+        var producer = Task.Run(() =>
+        {
+            Thread.Sleep(15);
+            signal.Set();
+        });
+        if (WaitHandle.WaitAny(events, 10000) != 1 || signal.WaitOne(0)) return 13;
+        if (!producer.Wait(10000)) return 14;
+        using var registered = new ManualResetEventSlim();
+        bool timedOut = true;
+        var registration = ThreadPool.RegisterWaitForSingleObject(finish, (_, expired) =>
+        {
+            timedOut = expired;
+            registered.Set();
+        }, null, 5000, true);
+        finish.Set();
+        if (!registered.Wait(10000) || timedOut) return 15;
+        registration.Unregister(null);
+        signal.Set();
+        if (!WaitHandle.WaitAll(events, 1000)) return 16;
+        Log("Cancellation, WaitAny, WaitAll and registered wait OK");
         return 0;
     }
 }

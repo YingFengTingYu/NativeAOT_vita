@@ -43,3 +43,7 @@ Vita 用户态没有任意暂停线程并改写寄存器的公共接口。保留
 - 主线程先验证 Monitor.Wait 超时，启动 3 个工作线程并在锁内等待它们到齐。确认 Join 会超时，PulseAll 后每个工作线程分配 8 轮数组并请求回收。合计检查 3,072 个对象的字节、锁内计数、线程本地值和 24 次 GC 请求。竞争的 GC 请求可合并。
 - 顺序创建并 Join 64 个短命线程。每个线程在存活时必须成功查询自己的 UID，退出后由主线程确认内核已释放它。每一轮 ThreadStatic 都从零开始。每 8 轮显式回收一次。
 - 8 批各 32 个任务，通过 Task.WhenAll 等待，Interlocked 求和得到 4,224。初测日志显示 pool=3、processors=3，线程池大小可变。
+
+## 定时取消和等待对象
+
+2026-12-16 22:49:40 在重新构建的源码 SDK 执行 dotnet run --project samples/Threads -c Release -p:VitaVerify=exit。CancelAfter 取消无限期 Task.Delay，并核对异常令牌。检查 WaitAny 超时、Thread.Sleep 后的自动重置、注册到线程池的一次性等待和 WaitAll。客体输出 Cancellation, WaitAny, WaitAll and registered wait OK，随后 managed-exit 0，进程退出 0。
