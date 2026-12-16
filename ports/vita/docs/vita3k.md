@@ -26,3 +26,7 @@ VitaVerify 接受 8 位十六进制帧校验值，或 exit 要求托管程序返
 2026-12-16 用 dotnet run --project samples/HeapLimit -c Release -p:VitaVerify=exit -p:VitaGcHeapHardLimitMiB=20 覆盖项目值后，按预期得到 managed-exit 11，dotnet run 退出码 1。复现正例时去掉最后一个属性。
 
 dotnet run --project samples/Exceptions -c Release -p:VitaVerify=exit 与 dotnet run --project samples/Finalizers -c Release -p:VitaVerify=exit 均报告 managed-exit 0。前者在不可内联方法内抛出 InvalidOperationException，验证筛选条件、finally 和外层捕获。后者等待真实的终结器线程，验证线程 ID 不同及 32 个对象至少 31 个已执行回调。由于保守扫描可能保留最后一个寄存器引用，未要求全部回收。未覆盖硬件访问异常、用户自建托管线程与抢占式挂起。
+
+### Cortex-A9 整数运算
+
+2026-12-16 为 Exceptions 添加独立的禁止内联除法与余数方法。dotnet run --project samples/Exceptions -c Release -p:VitaVerify=exit 在完整 CoreLib 上返回 0。检查 -23 / 5、-23 % 5、uint.MaxValue / 3、除零的 DivideByZeroException 及 int.MinValue / -1 的 OverflowException。发布同时扫描 ARM 对象和 ELF 禁用的整数除法指令。
