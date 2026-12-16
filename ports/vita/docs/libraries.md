@@ -167,3 +167,9 @@ VitaSDK 包 icu4c-73.2-1-vita 的库缺少 ubrk 和 usearch 接口。脚本固�
 ## 共享可写视图反例
 
 2026-12-17 00:42:51，dotnet run --project samples/Views -c Release -p:VitaVerify=exit 在 Vita3K NAOT00031 额外确认 ReadWrite 文件可以打开，但请求共享可写视图会抛出 IOException。若意外返回有效视图，样例会退出 5。离线套件同时要求此处的失败证据和 Watch 的时间戳事件。
+
+## 长回放的入口和超时
+
+在 app 项目里设置 VitaVerifyTimeoutSeconds，默认为 60，可选范围 1 到 3600 秒。长回放可以使用 dotnet run -c Release -p:VitaVerify=exit -p:VitaVerifyTimeoutSeconds=900。退出模式只包装托管入口和退出，避免给每次翻页增加 960×544 个像素的校验开销。独立帧哈希模式继续检查实际提交的显示内容。入口记录即使移出日志尾 400 行也会按当次随机标记保留，仍需通过安装后二进制哈希和预期退出或画面校验。
+
+2026-12-17 01:12 激活后执行 dotnet run --project samples/Hello -c Release -p:VitaVerify=52ce8745 和 dotnet run --project samples/Devices -c Release -p:VitaVerify=exit -p:VitaVerifyTimeoutSeconds=180，Vita3K 分别通过帧校验和退出码 0。

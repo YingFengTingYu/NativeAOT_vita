@@ -13,6 +13,7 @@ int __wrap___managed__Main(int argc, char **argv)
     return code;
 }
 
+#ifdef VITA_VERIFY_FRAME
 extern int __real_sceDisplaySetFrameBuf(const SceDisplayFrameBuf *, SceDisplaySetBufSync);
 int __wrap_sceDisplaySetFrameBuf(const SceDisplayFrameBuf *frame, SceDisplaySetBufSync sync)
 {
@@ -29,3 +30,4 @@ int __wrap_sceDisplaySetFrameBuf(const SceDisplayFrameBuf *frame, SceDisplaySetB
     }
     return result;
 }
+#endif

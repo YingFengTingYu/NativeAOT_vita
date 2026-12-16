@@ -30,9 +30,10 @@
     <Error Condition="'$(VitaRuntime)' == 'Full' And !Exists('$(VitaPortRoot)/artifacts/sdk/full/vita-full.a')" Text="Vita runtime archive missing. Run setup.ps1 or install the Vita workload." />
   </Target>
   <PropertyGroup>
+    <VitaVerifyTimeoutSeconds Condition="'$(VitaVerifyTimeoutSeconds)' == ''">60</VitaVerifyTimeoutSeconds>
     <RunCommand>$(VitaPwsh)</RunCommand>
     <RunWorkingDirectory>$(MSBuildProjectDirectory)</RunWorkingDirectory>
-    <RunArguments>-NoProfile -File "$(VitaPortRoot)/eng/run.ps1" -Settings "$(IntermediateOutputPath)vita/run.env"</RunArguments>
+    <RunArguments>-NoProfile -File "$(VitaPortRoot)/eng/run.ps1" -Settings "$(IntermediateOutputPath)vita/run.env" -TimeoutSeconds "$(VitaVerifyTimeoutSeconds)"</RunArguments>
   </PropertyGroup>
   <Target Name="PrepareVitaLaunch" AfterTargets="Build" Condition="'$(OutputType)' == 'Exe'">
     <ItemGroup>

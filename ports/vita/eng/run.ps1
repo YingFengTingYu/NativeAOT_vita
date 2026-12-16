@@ -1,5 +1,5 @@
 #requires -Version 7.3
-param([Parameter(Mandatory)][string]$Settings, [ValidateRange(1,600)][int]$TimeoutSeconds = 60)
+param([Parameter(Mandatory)][string]$Settings, [ValidateRange(1,3600)][int]$TimeoutSeconds = 60)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 foreach ($line in Get-Content -LiteralPath $Settings) {
@@ -49,13 +49,19 @@ try {
     $log = "$portable/vita3k.log"
     $marker = "VITA_VERIFY $env:VITA_VERIFY_NONCE "
     $expected = if ($check -eq 'exit') { 'managed-exit 0' } else { "frame $($check.ToLowerInvariant())" }
+    $entered = $false
     $watch = [Diagnostics.Stopwatch]::StartNew()
     while ($watch.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
         Start-Sleep -Milliseconds 200
         if (Test-Path -LiteralPath $log) {
             $lines = Get-Content -LiteralPath $log -Tail 400
             $messages = @($lines | Where-Object { $_.Contains($marker) } | ForEach-Object { $_.Split($marker)[-1].Trim() })
-            if ($messages -contains 'managed-entry' -and $messages -contains $expected) {
+            # A long interactive replay may have more than 400 lines between entry and exit.
+            if (!$entered) {
+                $entered = ($messages -contains 'managed-entry') -or
+                    (Select-String -LiteralPath $log -SimpleMatch -Quiet -Pattern ($marker + 'managed-entry'))
+            }
+            if ($entered -and $messages -contains $expected) {
                 $installed = "$portable/fs/ux0/app/$env:VITA_TITLE_ID/eboot.bin"
                 if ((Get-FileHash -LiteralPath $installed).Hash -ne (Get-FileHash -LiteralPath "$env:VITA_OUTPUT/eboot.bin").Hash) {
                     throw "Installed eboot.bin differs from $pkg"
