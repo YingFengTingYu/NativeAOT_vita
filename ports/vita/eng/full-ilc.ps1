@@ -45,6 +45,7 @@ if ($ReferenceList) {
 $inputs.Values | ForEach-Object { '"-r:' + $_ + '"' } | Set-Content -LiteralPath "$Output.rsp" -Encoding utf8NoBOM
 & $ilc $Assembly "@$Output.rsp" @options `
     --targetos vita --targetarch arm "--jitpath:$jit" --codegenopt:VitaLoopGcPolls=1 --Os --scanreflection --directpinvoke System.Native `
+    --directpinvoke libSystem.IO.Compression.Native --directpinvoke System.IO.Compression.Native `
     --directpinvoke __Internal --noinlinetls --generateunmanagedentrypoints:System.Private.CoreLib,HIDDEN `
     --initassembly:System.Private.CoreLib --initassembly:System.Private.TypeLoader `
     --initassembly:System.Private.Reflection.Execution --runtimeopt:gcConservative=1 --runtimeopt:gcConcurrent=0 `

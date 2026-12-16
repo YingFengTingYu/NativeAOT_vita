@@ -43,3 +43,7 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 ## HTTP 和文件扩展
 
 ./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime 后执行 dotnet run --project samples/Http -c Release -p:VitaVerify=exit。等待连接用 TcpListener，HttpClient 使用关闭代理的 SocketsHttpHandler。地址由监听器在 127.0.0.1 自动选择端口，服务端只在路径与方法匹配时返回正确正文。2026-12-16 23:21:07 Vita3K NAOT00018 报 HTTP loopback OK 和 managed-exit 0。此项只验证 HTTP/1.1。网络接口信息使用 SceNetCtl 查询默认 IPv4 连接，无法订阅 Unix 路由通知。文件向量 I/O 逐段调用 newlib，短传输时停止，不承诺跨段原子性。没有文件映射、memfd 或 POSIX 共享内存时报告不支持。
+
+## 压缩和 ZIP
+
+./eng/compression.ps1 使用同一固定提交中的 zlib-ng、Brotli、Zstandard 和 .NET pal_zlib.c，经 VitaSDK ARMv7-A 工具链编译静态归档。ILC 直接绑定压缩导入，链接时按需提取成员，不依赖动态加载。运行 dotnet run --project samples/Compression -c Release -p:VitaVerify=exit。2026-12-16 23:23:27，Vita3K NAOT00019 用含中文的 70,009 字节数据验证 Deflate、GZip、Brotli、Zstandard 的压缩和解压结果逐字节相同。压缩后长度分别为 693、711、49、28。ZipArchive 创建、按路径读取和核对成员内容通过，进程返回 0。
