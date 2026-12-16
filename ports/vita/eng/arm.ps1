@@ -26,7 +26,15 @@ function Get-VitaToolOutput([string]$Tool, [string]$Option, [string]$Object) {
 }
 
 function Assert-VitaInstructions([string]$Object) {
-    $listing = Get-VitaToolOutput arm-vita-eabi-objdump '-d' $Object
+    # objdump spends most of its time looking up managed symbol names. Keep
+    # ARM/Thumb/data mapping symbols so instruction boundaries are unchanged.
+    # Use the original object for attribute and relocation checks and linking.
+    $scan = [IO.Path]::GetTempFileName()
+    try {
+        arm-vita-eabi-objcopy --strip-all --wildcard --keep-symbol='$[tad]*' $Object $scan
+        if ($LASTEXITCODE) { throw "Cannot prepare instruction check for $Object" }
+        $listing = Get-VitaToolOutput arm-vita-eabi-objdump '-d' $scan
+    } finally { Remove-Item -LiteralPath $scan -Force }
     if (!$listing.Contains('Disassembly of section')) { throw "Cannot disassemble $Object" }
     if ($listing -match '\s[su]div(?:[a-z]{2})?(?:\.w)?\s') { throw "Hardware integer divide in $Object $($Matches[0])" }
 }

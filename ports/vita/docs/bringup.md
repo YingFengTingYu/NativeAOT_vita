@@ -89,3 +89,7 @@ Get-FileHash ./artifacts/publish/Hello.vpk
 本次 Hello.vpk 为 66,349 字节，SHA-256 为 `D5D07E019B4AFD9745D361CE4AE938908884E8B0083CF0BC67A72C77E080378E`。包内 eboot.bin 的 SHA-256 为 `9D41DCD70FA737A27ADC3B7EDFE1D60D938F388BEE6F3C2EF8F38E2AA0395C9D`。这些值用于识别本次本地产物。ZIP 条目包含时间戳，重新打包的散列可能不同。未提交 VPK、工具归档或测试二进制。
 
 当前缺少配置好的 Vita3K 或真机实测结果。尚需验证安装、模块加载、设备显示和按键。完整 NativeAOT 的内存、线程、GC 和异常支持仍需独立移植，当前无分配引导路径不能用来验证这些能力。
+
+## 发布指令检查
+
+2026-12-16 的 ./tests/smoke.ps1 在含空格的临时目录通过，覆盖默认完整 CoreLib 的 Hello、Bootstrap 自定义输出、非法 ID、21 个导入、五个结构和除法。objdump 在完整托管符号表上的名称查找耗时较长，现用 objcopy 仅为反汇编构造临时副本，保留 ARM ELF 的 $a、$t、$d 映射。./tests/divide.ps1 额外用汇编器分别生成 ARM 和 Thumb 的 SDIV 与 UDIV，四个负例均拒绝。原对象仍用于读取架构属性、检查重定位和链接。
