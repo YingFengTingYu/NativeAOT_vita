@@ -1,11 +1,8 @@
 #requires -Version 7.3
-param([switch]$CompareServer)
+param([switch]$CompareServer, [switch]$Background)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
-. "$PSScriptRoot/runtime-config.ps1"
-$cxx = @('-O2','-include','alloca.h','-std=c++17','-fno-exceptions','-fno-rtti','-ffunction-sections','-fdata-sections',
-    '-fno-short-enums','-fno-strict-aliasing','-Wno-invalid-offsetof','-Wno-attributes','-fmax-errors=8',"-I$clr")
-
+. "$PSScriptRoot/runtime-config.ps1" -Background:$Background
 $asm = @("$clr/runtime/arm/AllocFast.S","$clr/runtime/arm/WriteBarriers.S") +
     (Get-ChildItem "$runtime/arm/*.S").FullName
 foreach ($source in $asm) {

@@ -30,3 +30,5 @@ ARMEmitter 生成的辅助代码也需要 Vita 的绝对地址 MOVW/MOVT。重�
 |Server 额外单元|167031|547|4997|
 
 Runtime/Full/CMakeLists.txt 的 ServerGC 库同时包含两个单元。以上为链接裁剪前的目标文件，无法据此推算峰值内存或暂停时间。ARM32 未启用 USE_REGIONS。先验证单堆、阻塞式 GC，减少多堆的常驻资源和后台线程同步。仍需实现系统内存、线程、托管根扫描等接口，见 artifacts/runtime/wks-imports.txt。
+
+默认 ./eng/native-runtime.ps1 使用 VITA_BLOCKING_GC，在编译期关闭 BACKGROUND_GC 和软件写监视。实测 text 101932、data 461、bss 4236 字节，未引用 GCToEEInterface::CreateThread。可用 ./eng/native-runtime.ps1 -Background -CompareServer 重现上表。关闭后台 GC 不等于支持线程挂起，也无法避免整堆回收时的停顿。非移动保守回收器会有误保留和碎片问题，当前优先复用上游对对象布局、分代、压缩及句柄的支持。
