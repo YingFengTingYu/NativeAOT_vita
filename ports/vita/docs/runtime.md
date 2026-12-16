@@ -105,7 +105,7 @@ VitaEnableGC 当前是实验选项。仅测试单线程、局部变量持有的�
 
 2026-12-16 已观察到 16 次对象分配、2048 次数组分配、2079 次 RhpAssignRef、2049 次分配慢路径、8 次显式第 0 代回收和 9 次显式第 2 代回收，共 34 次保守栈扫描。普通内存共申请 12677120 字节，数组累计载荷 16777216 字节。保持强弱句柄的独立原生回收测试，以便区分对象存活与真正回收。
 
-## 最新完整库阻塞
+## 完整库早期阻塞
 
 2026-12-16 在 4a0771294b6 上重新执行 ./eng/full-corelib.ps1 -SkipBuild 和 ./eng/runtime-link.ps1。完整 System.Private.CoreLib 的 Heap.o 为 4445569 字节，指令和对象检查通过。加入 SignalSafeThreadMap 和线程注册后，ld -r 保留 164 个未解析符号，其中 63 个为 SystemNative_*。这是链接标准库和裁剪前的原始数量。完整库路径仍需接入 Runtime.Base 的 RhNewArray、RhNewObject、RhThrowEx 等导出、终结器启动及平台异常处理，逐项替换实际依赖的 Unix 系统调用。不得将精简宿主的异常终止入口当作完整库的实现。tests/full/Heap.cs 的 List<byte[]> 运行结果仍未验证。
 

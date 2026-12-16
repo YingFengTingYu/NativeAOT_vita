@@ -12,3 +12,27 @@
 | 部署 | dotnet run 在隔离 Vita3K 配置中安装并启动，以客体可观察结果验证 Hello、堆测试和受限堆 | [Vita3K](vita3k.md) 已核对 Hello 安装内容、托管入口、整帧校验及四个运行时样例，实机未测 |
 
 每个小步提交复现命令、结果与剩余阻塞。软件模拟 CPU、可链接、安装成功、客体运行和真机验证分别记账。参考 [运行时记录](runtime.md) 和 [基础验证](bringup.md)。
+
+## 复验顺序
+
+在源码的 ports/vita 目录使用系统 PowerShell 7.3+。按[开发指南](../README.md)先装测试用 Python 包。模拟器测试需要独立便携安装，详见 [Vita3K 记录](vita3k.md)。为避免脚本留下的当前进程环境影响源码构建，先运行构建步骤。
+
+```powershell
+./eng/setup.ps1
+./eng/bundle.ps1
+./tests/bundle.ps1
+./tests/full.ps1 -ReuseRuntime
+./tests/memory.ps1
+./tests/collector.ps1 -ReuseRuntime
+./tests/sdk-link.ps1
+$env:PYTHONPATH = "$pwd/.tools/python"
+python bindings/generate.py --check
+./tests/smoke.ps1
+./tests/heap.ps1
+./tests/sdk-imports.ps1
+./tests/vita3k.ps1
+./tests/assets.ps1
+./tests/sdk-abi.ps1
+```
+
+2026-12-16 复测完整类库和反射初始化后，上述 CPU 与设备测试已通过。FullHeap 在两个地址布局分别执行 134 次分配辅助调用。Bootstrap 的环形对象图验证 2,048 个数组、2,079 次写屏障和 17 次回收。模拟器验证了 Hello 帧、静态根、超限异常与恢复、catch 过滤与 finally、终结器、Devices、资源路径及 4,542 项布局检查。独立 ZIP 的模拟器参数见 [安装复验](bundle.md)。保留链接器关于枚举宽度的警告，模拟器和 CPU 结果均不能代替真机验证。

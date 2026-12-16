@@ -1,38 +1,29 @@
-# NativeAOT_vita
+# 用 C# 开发 PS Vita homebrew
 
-Windows x64 上的 .NET 11 NativeAOT → PS Vita homebrew 移植实验。默认用源码构建的 System.Private.CoreLib、Vita.dll 和 ARM32 阻塞式 GC 发布纯 C# VPK。开发分支为 `codex/vita`。
+用 Windows x64、PowerShell 7.3+ 和 .NET SDK 11.0.101 开发 `net11.0-vita` 应用。模板只生成 [项目文件](samples/Hello/Hello.csproj) 和 [Program.cs](samples/Hello/Program.cs)。发布时工作负载会编译 C#、提供原生入口、静态链接 VitaSDK，并打包可安装的 VPK。
 
-从 ports/vita 目录用 PowerShell 7.3+ 运行 `./eng/setup.ps1`。需要 .NET SDK 11.0.101、curl.exe 和 tar.exe。工具解压到忽略的 `.tools`，不修改全局 SDK。
+## 从本地 ZIP 开始
 
-## 首次使用
-
-在 Windows x64 的新 PowerShell 窗口中执行。从 GitHub 克隆需要此私有仓库的访问权限。已有源码时跳过第一行并进入本目录。
+先按[独立安装说明](docs/bundle.md)核对 SHA-256 并解压。下面的命令在解压后的目录执行。仅首次需要安装。新终端点载 activate.ps1 即可使用私有 CLI。
 
 ```powershell
-git -c core.longpaths=true clone --branch codex/vita --single-branch https://github.com/YingFengTingYu/NativeAOT_vita.git
-Set-Location NativeAOT_vita/ports/vita
-./eng/setup.ps1
+./install.ps1
 . ./activate.ps1
 dotnet workload list
-dotnet new vita -o ./artifacts/MyGame
-dotnet publish ./artifacts/MyGame -c Release -o ./artifacts/out
+dotnet new vita -o ../MyGame
+Set-Location ../MyGame
+dotnet publish
 ```
 
-首次安装需要访问 GitHub 和 NuGet 源来下载带 SHA-256 校验的工具归档并还原 ILC 构建依赖。安装脚本从本仓库构建 ILC，复制固定版本的 .NET CLI 到 `.tools/dotnet`，从本地包源安装开发用工作负载。新终端先在本目录执行 `. ./activate.ps1`。这只修改当前进程的环境变量。工作负载会从本地源码目录加载脚本和工具，请保留该目录。应用可放在仓库外。
+默认产物是 `bin/Release/net11.0-vita/publish/MyGame.vpk`。可用 `dotnet publish -c Release -o ./out` 指定目录。安装使用本地包源，保留解压目录即可。系统 .NET 工作负载不会被修改。
 
-以上命令生成 `artifacts/out/MyGame.vpk`。进入应用目录直接运行 `dotnet publish` 时，默认路径为 `bin/Release/net11.0-vita/publish/<项目名>.vpk`。也可发布仓库里的 Hello。
+## 用 Vita3K 运行
 
-```powershell
-dotnet publish ./samples/Hello -c Release -o ./artifacts/publish
-```
+在 SDK 目录执行一次 `./eng/vita3k.ps1` 安装独立的便携模拟器。然后在已激活的项目目录运行 `dotnet run`。它会构建 VPK、安装并通过 SDL 启动，等待程序退出。默认模板按 START 退出。可用 `-p:Vita3KPath=...` 指定另一份便携安装。重复部署会覆盖相同 Title ID 的应用，测试目录请勿放个人存档。
 
-## 打包资源
-
-项目中可添加 `<ItemGroup><VitaAsset Include="message.txt" PackagePath="data/hello.txt" /></ItemGroup>`，运行时从 `app0:data/hello.txt` 读取。省略 PackagePath 时保留项目相对路径。可在 PropertyGroup 设置 `<VitaIcon>my-icon.png</VitaIcon>`，提供 128 × 128 的索引色 PNG。示例见 [Devices](samples/Devices)。
+原样的 Hello 可用 `dotnet run -c Release -p:VitaVerify=52ce8745` 自动验证。诊断包保存在 obj 下。脚本核对安装后 eboot.bin 的 SHA-256、本轮客体入口和已提交的整帧像素。无界面测试程序可用 `-p:VitaVerify=exit` 要求托管入口返回 0。[模拟器验证记录](docs/vita3k.md)列出已测版本与限制。
 
 ## 写应用
-
-模板只生成 [项目文件](samples/Hello/Hello.csproj) 和 [Program.cs](samples/Hello/Program.cs)。使用 `Microsoft.NET.Sdk`、`net11.0-vita` 和无参数的静态 Main。修改项目的 `VitaTitle`、`VitaVersion` 和 `VitaTitleId`。版本格式为 01.00，本示例的 ID 为 NAOT00001。安装多个项目时给每个项目分配唯一的四个大写字母加五位数字的 ID，避免覆盖已有应用。
 
 ```csharp
 using Vita;
@@ -47,41 +38,54 @@ static class Program
 }
 ```
 
-`Display.Show` 在一个 960×544 的 CDRAM 缓冲区绘制可打印 ASCII，支持换行。`Controller.WaitForPress` 每帧检查指定的按键掩码。应用不需要原生入口或 P/Invoke 声明。VitaSDK 的启动代码调用 [本机入口](src/native/startup.c)，后者经 ILC 导出的 `__managed__Main` 进入 C#。绘制循环和控制器轮询均为托管源码编译出的 Thumb-2 指令。
+`Display.Show` 在 960 × 544 的 CDRAM 缓冲区绘制可打印 ASCII 和换行。`Controller.WaitForPress` 每帧检查按键掩码。[Devices](samples/Devices/Program.cs) 示范读取包内资源、轮询按键、触控采样、输出音频和操作 GXM 同步对象。原生调用使用 `Vita.Native`，不需要应用声明 P/Invoke。原始指针接口需要 unsafe，调用者负责缓冲区生命周期、模块初始化和返回码。
 
-## 试用托管堆
+| 项目属性 | 用途 |
+|---|---|
+| VitaTitle、VitaTitleId、VitaVersion | 标题、四个大写字母加五位数字的独立 ID、形如 01.00 的版本号 |
+| VitaIcon | 相对项目的 128 × 128 索引色 PNG |
+| VitaGcSegmentMiB | GC 段大小，默认 4，支持 4、8、16、32 或 64 |
+| VitaGcHeapHardLimitMiB | 托管堆上限，默认 0 由 GC 决定。数值不保证设备有对应可用内存 |
 
-[Heap 示例](samples/Heap/Program.cs) 也只需两个文件。项目中设置 `<VitaEnableGC>true</VitaEnableGC>`，然后执行以下命令。
+项目内可添加资源。省略 PackagePath 时保留项目相对路径。下例在运行时使用 `app0:data/hello.txt` 读取。
 
-```powershell
-dotnet publish ./samples/Heap -c Release -o ./artifacts/publish
+```xml
+<ItemGroup>
+  <VitaAsset Include="message.txt" PackagePath="data/hello.txt" />
+</ItemGroup>
 ```
 
-首次启用时自动从本仓库使用 VitaSDK 构建 ARM32 运行时静态库。更新运行时源码后，请用 `./eng/gc-runtime.ps1` 重新构建。示例用 16 个节点组成环，轮流引用 2,048 个 8 KiB 数组。显式触发 8 次第 0 代回收和 9 次全回收，逐次检查数据与环的完整性，并读取 `GC.CollectionCount`。通过后显示 `GC OK`，按 START 退出。默认使用单堆、阻塞式 Workstation GC，保守扫描栈根。4 MiB 分段在 CPU 模型中启动时预留 12 MiB 堆空间，另有辅助表。实际运行的帧时间和真机内存余量尚未测量。
+## 运行时和绑定范围
 
-## 能力边界
+- ILC 目标为 Vita ARM32。Cortex-A9 使用 Thumb-2、VFPv3、NEON 和硬浮点 ABI。发布会检查 SDIV、UDIV 和不兼容的重定位。
+- 完整 CoreLib、TypeLoader 和 Reflection.Execution 从固定上游源码构建。VitaSDK 编译本机运行时、线程和内存适配层。采用单堆、阻塞式 Workstation GC，保守扫描栈根。已验证[静态根和泛型](samples/FullHeap/Program.cs)、[16 MiB 受限堆和分配失败恢复](samples/HeapLimit/Program.cs)、[异常](samples/Exceptions/Program.cs)及[终结器](samples/Finalizers/Program.cs)。
+- 绑定覆盖固定 VitaSDK 下 144 个用户态头和 28 个共享头。2,309 个函数及一个变量地址通过托管引用和 ELF 符号检查。6 个 C 可变参数函数仅提供固定字符串桥。详见[绑定与 ABI](docs/sdk.md)及[入口清单](bindings/sdk.tsv)。
+- 仅支持静态链接、裁剪后的反射元数据和固定区域设置。当前运行时只支持主线程与终结器线程。未支持任意托管线程、硬件异常转发、动态代码或完整 Unix PAL。工作负载随附的托管引用为 CoreLib 和 Vita，不保证通用桌面 .NET 包可用。链接器会提示 CLR 内部 32 位枚举与 VitaSDK 短枚举的差异，SDK 侧 ABI 有独立测试。
+- 已验证 CPU 模型和 Vita3K，尚未验证真机。所有入口可链接不代表每个系统模块都能在模拟器或任意固件使用。精简的 `VitaRuntime=Bootstrap` 仅用于早期移植回归。
 
-- 编译器使用 `--targetos vita --targetarch arm`。默认使用完整 CoreLib 与 4 MiB GC 段。`VitaGcSegmentMiB` 和 `VitaGcHeapHardLimitMiB` 分别控制段大小和堆上限，后者默认 0 即未指定。完整库的验证范围见 [清单](docs/parity.md)。设置 `VitaRuntime=Bootstrap` 可以回归开发用 [Vita.CoreLib](src/CoreLib)，它走单线程无分配路径，支持基本数值、栈上的值类型、字符串字面量和静态调用。Bootstrap 的实验 GC 路径增加了局部对象、引用字段、字节数组和显式回收，尚未支持托管静态根、终结器、多线程、异常展开、反射或完整基类库。越界和分配失败会终止进程。当前没有使用 Linux ARM runtime pack。
-- [Vita.Native](src/CoreLib/Native.g.cs) 按 [21 个白名单接口](bindings/api.tsv) 生成，覆盖显示、按键、触控、音频输出、文件 I/O、GXM 初始化与同步。原始接口保留指针和返回码，调用者负责缓冲区寿命和错误处理。文件路径传入以零结尾的字节串。GXM 回调仅能指向原生代码。扩展列表后运行 `./eng/bindings.ps1` 和 `./eng/corelib.ps1`。
-- 可选运行 `./eng/vita3k.ps1` 安装独立的 Vita3K，再用 `dotnet run --project samples/Hello` 安装启动。已通过[模拟器中的整帧验证](docs/vita3k.md)，真机仍待验证。
+## 从源码构建
 
-## 验证
-
-Python 仅用于测试。在本目录执行以下命令。详细结果和阻塞见 [Hello 验证记录](docs/bringup.md) 和 [运行时及 GC 验证记录](docs/runtime.md)。
+在未激活私有 CLI 的系统 PowerShell 中执行。需要 Git、curl.exe、tar.exe 及 GitHub 和 NuGet 访问权限。已在源码树内时直接进入 ports/vita。
 
 ```powershell
-python -m pip install --only-binary=:all: --target .tools/python unicorn==2.1.4 pyelftools==0.32
-./tests/smoke.ps1
-./tests/memory.ps1
-./tests/collector.ps1
-./tests/heap.ps1
+git -c core.longpaths=true clone --branch codex/vita --single-branch https://github.com/YingFengTingYu/NativeAOT_vita.git
+Set-Location NativeAOT_vita/ports/vita
+./eng/setup.ps1
+./eng/bundle.ps1
+. ./activate.ps1
+dotnet publish ./samples/Hello -c Release -o ./artifacts/publish
 ```
 
-测试会在系统临时目录创建独立项目，保留日志中标出的目录供检查。检查原始 SELF、重定位后的画面、START 退出和三种错误返回，并核对所有绑定的链接结果和五个结构的布局。生成的 `frame.png` 位于测试项目的 `obj/Release/net11.0-vita/vita` 下。它来自 CPU 模型中的帧缓冲。
+本地 SDK ZIP 和校验和在 artifacts/dist。源码树的私有工具在 .tools。Python 仅用于绑定再生成与测试。安装测试依赖后按[对照清单](docs/parity.md)复验。
+
+```powershell
+python -m pip install --only-binary=:all: --target .tools/python unicorn==2.1.4 pyelftools==0.32 libclang==18.1.1
+```
+
+更多记录见[最小复现](docs/bringup.md)和[运行时与 GC](docs/runtime.md)。
 
 ## 版本和参考
 
-- 固定 [dotnet/runtime release/11.0 @ 81b3306](https://github.com/dotnet/runtime/tree/81b3306e17ccc2f3f29c7ffa492fa03a46fca299)，与 libnx 的首个移植提交共用父提交。从本仓库构建 ILC，宿主 JIT 和 jitinterface 来自 NuGet 的 runtime.win-x64.Microsoft.DotNet.ILCompiler 11.0.1（dotnet/dotnet d203efbcc95e6e682202de9bfe890a1bfd20a3f9）。只提取 tools。
-- [VitaSDK snapshot 20261207.996.1](https://github.com/vitasdk/autobuilds/releases/tag/sdk-snapshot-20261207.996.1)，arm-vita-eabi-gcc 15.2.0，hard-float。两个归档的 SHA-256 见安装脚本。
-- [libnx](https://github.com/YingFengTingYu/NativeAOT_libnx/tree/d34f1d9b41a/ports/libnx) 用于参考 workload 自动导入和发布流程。Vita 独立处理 ARM32 ABI 和启动。
-- [vita-mono-port](https://github.com/Duro02/vita-mono-port/blob/25f5731db06e636045c764243868ba168874049c/vita-shim/vita-shim.c) 的内存块和线程栈处理用于后续 PAL 设计。无 Mono 依赖。
+- [dotnet/runtime release/11.0 @ 81b3306](https://github.com/dotnet/runtime/tree/81b3306e17ccc2f3f29c7ffa492fa03a46fca299) 与 [NativeAOT_libnx](https://github.com/YingFengTingYu/NativeAOT_libnx/tree/d34f1d9b41a/ports/libnx) 共用起点。宿主 JIT 与 jitinterface 来自 runtime.win-x64.Microsoft.DotNet.ILCompiler 11.0.1。没有使用 Linux ARM 运行时包。
+- [VitaSDK snapshot 20261207.996.1](https://github.com/vitasdk/autobuilds/releases/tag/sdk-snapshot-20261207.996.1) 使用 arm-vita-eabi-gcc 15.2.0。下载归档的哈希在源码树的 eng/setup.ps1。
+- [vita-mono-port](https://github.com/Duro02/vita-mono-port/blob/25f5731db06e636045c764243868ba168874049c/vita-shim/vita-shim.c) 提供了 Vita 内存块与线程栈处理的参考。此 SDK 运行 .NET 11 NativeAOT。
