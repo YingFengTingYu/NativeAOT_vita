@@ -69,15 +69,19 @@ C_FUNC(\Name):
 .endm
 
 .macro PREPARE_EXTERNAL_VAR Name, HelperReg
+#ifdef TARGET_VITA
+        // SCE loader supports absolute Thumb MOVW/MOVT pairs.
+        movw \HelperReg, #:lower16:C_FUNC(\Name)
+        movt \HelperReg, #:upper16:C_FUNC(\Name)
+#else
         movw \HelperReg, #:lower16:C_FUNC(\Name) - (. + 12)
         movt \HelperReg, #:upper16:C_FUNC(\Name) - (. + 8)
         add \HelperReg, pc
+#endif
 .endm
 
 .macro PREPARE_EXTERNAL_VAR_INDIRECT Name, HelperReg
-        movw \HelperReg, #:lower16:C_FUNC(\Name) - (. + 12)
-        movt \HelperReg, #:upper16:C_FUNC(\Name) - (. + 8)
-        add \HelperReg, pc
+        PREPARE_EXTERNAL_VAR \Name, \HelperReg
         ldr \HelperReg, [\HelperReg]
 .endm
 

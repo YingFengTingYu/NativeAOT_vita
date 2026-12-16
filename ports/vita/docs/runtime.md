@@ -13,3 +13,20 @@
 2026-12-16 构建成功。测试使用真实的 List<byte[]>，分配 128 个 8 KiB 数组，保留 16 个并调用 GC.Collect，预期保留数据之和为 960。首次 ILC 生成 Heap.o 后发现 274 对 MOVW/MOVT PREL 和 171 个未解析导入。尚未执行这个完整 CoreLib 测试。
 
 ARMEmitter 生成的辅助代码也需要 Vita 的绝对地址 MOVW/MOVT。重建 ILC 后运行 ./eng/full-corelib.ps1 -SkipBuild，Heap.o 通过 Assert-VitaObject，PREL MOVW/MOVT 为 0，仍有 171 个导入。该检查包括 CPU 属性及硬件整数除法指令。
+
+## 使用 VitaSDK 比较上游 GC
+
+```powershell
+./eng/native-runtime.ps1 -CompareServer
+```
+
+2026-12-16 在 VitaSDK GCC 15.2.0 下验证了 AsmOffsetsVerify.cpp 的真实静态断言，编出 9 个 ARM32 汇编对象。NativeAOT 使用 DispatchResolve.S 实现 RhpInterfaceDispatch，未启用 CoreCLR 专用的 FEATURE_CACHED_INTERFACE_DISPATCH。VitaSDK 缺少 ucontext_t，thread.h 只前置声明异步中断上下文，线程挂起和栈扫描仍待适配。
+
+按上游 Runtime/CMakeLists.txt 的 21 个 GC 源文件顺序编译为单一翻译单元。开启上游默认后台 GC 支持时，arm-vita-eabi-size 的结果如下，单位为字节。
+
+|对象|text|data|bss|
+|---|---:|---:|---:|
+|Workstation|137472|482|10656|
+|Server 额外单元|167031|547|4997|
+
+Runtime/Full/CMakeLists.txt 的 ServerGC 库同时包含两个单元。以上为链接裁剪前的目标文件，无法据此推算峰值内存或暂停时间。ARM32 未启用 USE_REGIONS。先验证单堆、阻塞式 GC，减少多堆的常驻资源和后台线程同步。仍需实现系统内存、线程、托管根扫描等接口，见 artifacts/runtime/wks-imports.txt。

@@ -15,7 +15,10 @@ class CLREventStatic;
 class Thread;
 class TypeManager;
 
-#ifdef TARGET_UNIX
+#ifdef TARGET_VITA
+// VitaSDK has no Unix ucontext_t. Thread stores only a pointer here.
+struct NATIVE_CONTEXT;
+#elif defined(TARGET_UNIX)
 #include "NativeContext.h"
 #endif
 
