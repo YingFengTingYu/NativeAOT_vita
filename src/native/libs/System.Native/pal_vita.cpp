@@ -89,8 +89,6 @@ void* SystemNative_AlignedAlloc(uintptr_t alignment, uintptr_t size)
     return memalign(alignment, size);
 }
 void SystemNative_AlignedFree(void* p) { free(p); }
-int32_t SystemNative_GetErrNo() { return errno; }
-void SystemNative_SetErrNo(int32_t code) { errno = code; }
 char* SystemNative_GetEnv(const char* name) { return getenv(name); }
 int32_t SystemNative_SchedGetCpu() { return sceKernelGetCpuId(); }
 void SystemNative_GetNonCryptographicallySecureRandomBytes(uint8_t* p, int32_t n)

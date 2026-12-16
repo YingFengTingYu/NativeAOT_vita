@@ -21,3 +21,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 运行 ./eng/full-corelib.ps1、./eng/sdk-libs.ps1、./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime，激活后执行 dotnet run --project samples/Json -c Release -p:VitaVerify=exit。第一次链接缺少加载器接口。静态 Vita 映像对动态加载显式返回 ENOTSUP 和线程本地错误。首次启动在 FrozenObjectSegment 构造函数遇到内存不足，Vita 不支持 Unix 的 PROT_NONE 预留。Vita CoreLib 现直接申请可读写的内存块，以 256 KiB 为初始段，仍以 64 KiB 递增使用。此处未放宽其他调用者的保护要求。
 
 第二次启动报告 Reflection_InsufficientMetadata_EdbNeeded，缺少 JsonDerivedTypeAttribute[]。启用 ILC --scanreflection 并使用 JSON 源生成上下文。2026-12-16 23:08:47，Vita3K NAOT00014 通过中文字符串与数组的 JSON 序列化、反序列化、LINQ 求和和 JsonDocument 字段检查，managed-exit 0。不启用基于反射的默认 JSON 序列化器。静态发布禁用动态启动挂钩。
+
+## 文件和控制台
+
+2026-12-16 最小的 File.ReadAllBytes("app0:sce_sys/param.sfo") 起初缺少 19 个 System.Native 入口。VitaSDK newlib 提供文件描述符、定位读写与目录接口，使用上游 pal_errno.c 做 errno 映射。System.IO 的逻辑根为 /，app0: 和 ux0: 可显式指定，未指定设备的路径从 app0: 开始。Unix 权限、链接、文件锁、预分配及交互终端能力有限。Console.Out 和 Console.Error 输出到调试日志。Guid.NewGuid 使用 Vita 内核随机数。
+
+运行 ./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime，激活后 dotnet run --project samples/Files -c Release -p:VitaVerify=exit。2026-12-16 23:09:41 的 Vita3K NAOT00015 日志包含 Vita standard output、Vita standard error、Vita files OK、managed-exit 0。验证读取 SFO、创建随机存档目录、写入、追加、读取、Seek、枚举、删除、缺失文件异常和清理。模拟器的 0x80010002 包含预期的缺失路径探测。

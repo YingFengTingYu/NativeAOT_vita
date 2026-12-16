@@ -1,0 +1,253 @@
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <psp2/kernel/threadmgr.h>
+#include <psp2/kernel/clib.h>
+#include "pal_io.h"
+#include "pal_uid.h"
+#include "pal_console.h"
+#include "pal_process.h"
+
+// Keep room for Vita device names and directory components.
+enum { VitaPathSize = 1024 };
+
+// Managed paths are normalized with Unix rules. At the root '/app0:/...'
+// and '/ux0:/...' denote Vita devices. Unqualified paths start on app0.
+static const char* NativePath(const char* path, char* local)
+{
+    if (!path) { errno = EINVAL; return NULL; }
+    if (path[0] == '/') path++;
+    const char* colon = strchr(path, ':');
+    const char* slash = strchr(path, '/');
+    if (colon && (!slash || colon < slash))
+        return path;
+    if (snprintf(local, VitaPathSize, "app0:/%s", path) >= VitaPathSize)
+    {
+        errno = ENAMETOOLONG;
+        return NULL;
+    }
+    return local;
+}
+
+char* SystemNative_GetCwd(char* buffer, int32_t length)
+{
+    if (length < 2) { errno = ERANGE; return NULL; }
+    return strcpy(buffer, "/");
+}
+
+intptr_t SystemNative_Open(const char* path, int32_t flags, int32_t mode)
+{
+    int f;
+    switch (flags & PAL_O_ACCESS_MODE_MASK)
+    {
+        case PAL_O_RDONLY: f = O_RDONLY; break;
+        case PAL_O_WRONLY: f = O_WRONLY; break;
+        case PAL_O_RDWR: f = O_RDWR; break;
+        default: errno = EINVAL; return -1;
+    }
+    // No exec or symbolic links on these Vita mounts.
+    if (flags & ~(PAL_O_ACCESS_MODE_MASK | PAL_O_CREAT | PAL_O_TRUNC | PAL_O_EXCL |
+                  PAL_O_CLOEXEC | PAL_O_NOFOLLOW | PAL_O_SYNC))
+    {
+        errno = ENOTSUP;
+        return -1;
+    }
+    if (flags & PAL_O_CREAT) f |= O_CREAT;
+    if (flags & PAL_O_EXCL) f |= O_EXCL;
+    if (flags & PAL_O_TRUNC) f |= O_TRUNC;
+    if (flags & PAL_O_SYNC) f |= O_SYNC;
+    char local[VitaPathSize];
+    const char* p = NativePath(path, local);
+    return p ? open(p, f, mode) : -1;
+}
+
+static void ConvertStat(const struct stat* s, FileStatus* output)
+{
+    *output = (FileStatus){
+        .Mode = s->st_mode, .Uid = s->st_uid, .Gid = s->st_gid, .Size = s->st_size,
+        .ATime = s->st_atime, .MTime = s->st_mtime, .CTime = s->st_ctime,
+        .Dev = s->st_dev, .RDev = s->st_rdev, .Ino = s->st_ino, .HardLinkCount = s->st_nlink
+    };
+}
+
+int32_t SystemNative_Stat(const char* path, FileStatus* output)
+{
+    char local[VitaPathSize];
+    const char* p = NativePath(path, local);
+    struct stat s;
+    if (!p || stat(p, &s) < 0) return -1;
+    ConvertStat(&s, output);
+    return 0;
+}
+
+int32_t SystemNative_LStat(const char* path, FileStatus* output)
+{
+    return SystemNative_Stat(path, output);
+}
+
+int32_t SystemNative_FStat(intptr_t fd, FileStatus* output)
+{
+    struct stat s;
+    if (fstat(fd, &s) < 0) return -1;
+    ConvertStat(&s, output);
+    return 0;
+}
+
+int32_t SystemNative_Close(intptr_t fd) { return close(fd); }
+int32_t SystemNative_FSync(intptr_t fd) { return fsync(fd); }
+int32_t SystemNative_FTruncate(intptr_t fd, int64_t length)
+{
+    if (length != (off_t)length) { errno = EOVERFLOW; return -1; }
+    return ftruncate(fd, (off_t)length);
+}
+
+int64_t SystemNative_LSeek(intptr_t fd, int64_t offset, int32_t whence)
+{
+    if (offset != (off_t)offset) { errno = EOVERFLOW; return -1; }
+    return lseek(fd, (off_t)offset, whence);
+}
+
+int32_t SystemNative_PRead(intptr_t fd, void* buffer, int32_t size, int64_t offset)
+{
+    if (offset != (off_t)offset) { errno = EOVERFLOW; return -1; }
+    return pread(fd, buffer, size, (off_t)offset);
+}
+
+int32_t SystemNative_PWrite(intptr_t fd, void* buffer, int32_t size, int64_t offset)
+{
+    if (offset != (off_t)offset) { errno = EOVERFLOW; return -1; }
+    return pwrite(fd, buffer, size, (off_t)offset);
+}
+
+int32_t SystemNative_Read(intptr_t fd, void* buffer, int32_t size) { return read(fd, buffer, size); }
+int32_t SystemNative_Write(intptr_t fd, const void* buffer, int32_t size)
+{
+    if (fd == STDOUT_FILENO || fd == STDERR_FILENO)
+    {
+        // The format is fixed. Text supplied by an app is never interpreted.
+        if (!size) return 0;
+        int written = sceClibPrintf("%.*s", size, (const char*)buffer);
+        if (written < 0) { errno = EIO; return -1; }
+        return size;
+    }
+    return write(fd, buffer, size);
+}
+
+int32_t SystemNative_ReadFromNonblocking(intptr_t fd, void* buffer, int32_t size)
+{
+    return SystemNative_Read(fd, buffer, size);
+}
+
+int32_t SystemNative_WriteToNonblocking(intptr_t fd, const void* buffer, int32_t size)
+{
+    return SystemNative_Write(fd, buffer, size);
+}
+
+int32_t SystemNative_FcntlGetIsNonBlocking(intptr_t fd, int32_t* value)
+{
+    int flags = fcntl(fd, F_GETFL);
+    if (flags < 0) return -1;
+    *value = (flags & O_NONBLOCK) != 0;
+    return 0;
+}
+
+int32_t SystemNative_Unlink(const char* path)
+{
+    char local[VitaPathSize];
+    const char* p = NativePath(path, local);
+    return p ? unlink(p) : -1;
+}
+
+int32_t SystemNative_Rename(const char* oldPath, const char* newPath)
+{
+    char one[VitaPathSize], two[VitaPathSize];
+    const char* from = NativePath(oldPath, one);
+    const char* to = NativePath(newPath, two);
+    return from && to ? rename(from, to) : -1;
+}
+
+int32_t SystemNative_MkDir(const char* path, int32_t mode)
+{
+    char local[VitaPathSize];
+    const char* p = NativePath(path, local);
+    return p ? mkdir(p, mode) : -1;
+}
+
+int32_t SystemNative_RmDir(const char* path)
+{
+    char local[VitaPathSize];
+    const char* p = NativePath(path, local);
+    return p ? rmdir(p) : -1;
+}
+
+DIR* SystemNative_OpenDir(const char* path)
+{
+    char local[VitaPathSize];
+    const char* p = NativePath(path, local);
+    return p ? opendir(p) : NULL;
+}
+
+int32_t SystemNative_CloseDir(DIR* dir) { return closedir(dir); }
+int32_t SystemNative_ReadDir(DIR* dir, DirectoryEntry* output)
+{
+    errno = 0;
+    struct dirent* entry = readdir(dir);
+    *output = (DirectoryEntry){0};
+    if (!entry) return errno ? errno : -1;
+    output->Name = entry->d_name;
+    output->NameLength = (int32_t)strlen(output->Name);
+    output->InodeType = SCE_S_ISDIR(entry->d_stat.st_mode) ? PAL_DT_DIR : PAL_DT_REG;
+    return 0;
+}
+
+// No Unix file locking, advisory prefetch or allocation reservations on Vita.
+uint32_t SystemNative_FileSystemSupportsLocking(intptr_t fd, int32_t op, int32_t writeAccess) { return 0; }
+int32_t SystemNative_FLock(intptr_t fd, int32_t op) { errno = ENOTSUP; return -1; }
+int32_t SystemNative_FAllocate(intptr_t fd, int64_t offset, int64_t length) { errno = ENOTSUP; return -1; }
+int32_t SystemNative_PosixFAdvise(intptr_t fd, int64_t offset, int64_t length, int32_t advice) { return ENOTSUP; }
+int32_t SystemNative_LChflagsCanSetHiddenFlag(void) { return 0; }
+int32_t SystemNative_CanGetHiddenFlag(void) { return 0; }
+
+// Vita has no Unix account database or supplementary groups. The ownership
+// model matches newlib's stat metadata on the application and user mounts.
+uint32_t SystemNative_GetEUid(void) { return 0; }
+uint32_t SystemNative_GetEGid(void) { return 0; }
+int32_t SystemNative_GetGroups(int32_t count, uint32_t* groups)
+{
+    if (count < 0) { errno = EINVAL; return -1; }
+    return 0;
+}
+int32_t SystemNative_GetPwUidR(uint32_t uid, Passwd* pwd, char* buf, int32_t len)
+{
+    if (!pwd || len < 0) return EINVAL;
+    *pwd = (Passwd){0};
+    return -1;
+}
+
+// Console streams are redirected to the Vita debug channel. There is no
+// interactive termios device, terminal capability database or SIGWINCH.
+int32_t SystemNative_InitializeTerminalAndSignalHandling(void)
+{
+    return setvbuf(stdout, NULL, _IONBF, 0) == 0 && setvbuf(stderr, NULL, _IONBF, 0) == 0;
+}
+void SystemNative_UninitializeTerminal(void) { fflush(stdout); fflush(stderr); }
+int32_t SystemNative_IsATty(intptr_t fd) { errno = ENOTTY; return 0; }
+int32_t SystemNative_GetWindowSize(intptr_t fd, WinSize* output) { errno = ENOTTY; return -1; }
+void SystemNative_SetKeypadXmit(intptr_t fd, const char* text) { errno = ENOTTY; }
+void SystemNative_SetTerminalInvalidationHandler(void (*handler)(void)) { errno = ENOTTY; }
+void SystemNative_InitializeConsoleBeforeRead(uint8_t minimum, uint8_t timeout) { errno = ENOTTY; }
+void SystemNative_UninitializeConsoleAfterRead(void) { errno = ENOTTY; }
+void SystemNative_GetControlCharacters(int32_t* names, uint8_t* values, int32_t count, uint8_t* disabled)
+{
+    *disabled = 0xff;
+    if (count > 0) memset(values, *disabled, count);
+    errno = ENOTTY;
+}
+int32_t SystemNative_ReadStdin(void* buffer, int32_t size) { return read(STDIN_FILENO, buffer, size); }
+int32_t SystemNative_Poll(PollEvent* events, uint32_t count, int32_t ms, uint32_t* ready)
+{
+    return Common_Poll(events, count, ms, ready);
+}
