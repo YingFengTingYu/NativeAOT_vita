@@ -112,7 +112,8 @@ static bool InitDLL(HANDLE hPalInstance)
         return false;
 
     // Note: The global exception handler uses RuntimeInstance
-#if !defined(FEATURE_PORTABLE_HELPERS)
+// VitaSDK has no Unix signal context for hardware-exception redirection.
+#if !defined(FEATURE_PORTABLE_HELPERS) && !defined(TARGET_VITA)
 #ifdef HOST_WINDOWS
     AddVectoredExceptionHandler(1, RhpVectoredExceptionHandler);
 #else

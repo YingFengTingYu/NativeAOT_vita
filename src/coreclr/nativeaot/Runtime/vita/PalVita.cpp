@@ -132,11 +132,15 @@ void minipal_mutex_leave(minipal_mutex* m)
         abort();
 }
 
+SceUID g_vitaFinalizerId = -1;
+
 void PalAttachThread(void* thread)
 {
-    static void* owner;
+    static void* owners[2];
+    SceUID id = sceKernelGetThreadId();
     void* expected = nullptr;
-    if (!thread || !__atomic_compare_exchange_n(&owner, &expected, thread, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST))
+    auto& slot = owners[id == g_vitaFinalizerId ? 1 : 0];
+    if (id < 0 || !thread || !__atomic_compare_exchange_n(&slot, &expected, thread, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST))
         abort();
 }
 

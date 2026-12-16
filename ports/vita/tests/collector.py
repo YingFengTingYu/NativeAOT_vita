@@ -6,13 +6,18 @@ from struct import pack, unpack
 from arm import Arm, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_ARM_REG_R0, UC_ARM_REG_R1
 from unicorn import UC_HOOK_MEM_INVALID
 
-package = sys.argv[2] if len(sys.argv) > 2 else None
+from threads import Threads
+
+full = '--full' in sys.argv
+package = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith('--') else None
 arm = Arm(sys.argv[1], package, '--rebase' in sys.argv)
 framebuffer = 0x90000000
 cpu = arm.cpu
+threads = arm.threads = Threads(arm) if full else None
 blocks = {}
 events = {}
 mutexes = {}
+conditions = {}
 uid = 100
 time = 0
 high = 0x88000000
@@ -33,7 +38,24 @@ def service(name, a, b, c, d):
     global uid, time, high, heap
     last.append((name, hex(a), hex(b), hex(c)))
     uid += 1
-    if name == 'sceKernelGetFreeMemorySize':
+    if name == 'sceKernelGetModuleIdByAddr':
+        assert any(start <= a < start + size for start, size in arm.segments)
+        return 45
+    elif name == 'sceKernelGetModuleInfo':
+        assert a == 45 and cpu.mem_read(b, 4) == pack('<I', 0x1b8)
+        cpu.mem_write(b + 92, b'app0:eboot.bin\0')
+        for i, (start, size) in enumerate(arm.segments):
+            cpu.mem_write(b + 348 + 24 * i, pack('<4I', 24, 5 if i == 0 else 6, start, size))
+    elif name == 'sceKernelGetRandomNumber':
+        assert 0 < b <= 64
+        cpu.mem_write(a, bytes((i * 71 + uid) & 255 for i in range(b)))
+    elif name == 'sceKernelGetCpuId':
+        return 0
+    elif name == 'sceKernelCreateThread':
+        return threads.create(a, b, c, d)
+    elif name == 'sceKernelStartThread':
+        threads.start(a, b, c)
+    elif name == 'sceKernelGetFreeMemorySize':
         free = budget - sum(size for _, size in blocks.values())
         cpu.mem_write(a, pack('<IIII', 16, free, 0, 0))
     elif name == 'sceKernelAllocMemBlock':
@@ -59,6 +81,21 @@ def service(name, a, b, c, d):
     elif name == 'sceKernelUnlockLwMutex':
         assert mutexes[a] >= b
         mutexes[a] -= b
+    elif name == 'sceKernelCreateCond':
+        assert c in mutexes
+        conditions[uid] = c
+        return uid
+    elif name == 'sceKernelDeleteCond':
+        del conditions[a]
+    elif name == 'sceKernelSignalCond':
+        assert mutexes[conditions[a]]
+        if threads:
+            threads.signal(a, {a: 1})
+    elif name == 'sceKernelWaitCond':
+        assert mutexes[conditions[a]]
+        if b:
+            return 0x80028005
+        threads.wait(a, 0, 0)
     elif name == 'sceKernelCreateMutex':
         mutexes[uid] = c
         return uid
@@ -76,10 +113,15 @@ def service(name, a, b, c, d):
         del events[a]
     elif name == 'sceKernelSetEventFlag':
         events[a] |= b
+        if threads:
+            threads.signal(a, events)
     elif name in ('sceKernelWaitEventFlag', 'sceKernelPollEventFlag'):
         if not events[a] & b:
             if name == 'sceKernelPollEventFlag':
                 return 0x800280e3
+            if threads and not unpack('<I', cpu.mem_read(cpu.reg_read(UC_ARM_REG_SP), 4))[0]:
+                threads.wait(a, c, d)
+                return 0
             assert unpack('<I', cpu.mem_read(cpu.reg_read(UC_ARM_REG_SP), 4))[0], 'would block'
             return 0x80028005
         if d:
@@ -93,10 +135,14 @@ def service(name, a, b, c, d):
     elif name == 'sceKernelDelayThread':
         time += a
     elif name == 'sceKernelGetThreadInfo':
-        assert a == 10 and cpu.mem_read(b, 4) == pack('<I', 128)
-        cpu.mem_write(b + 52, pack('<II', arm.stack, 0x100000))
+        assert a in (10, 11) and cpu.mem_read(b, 4) == pack('<I', 128)
+        if a == 11:
+            cpu.mem_write(b + 8, b'.NET Finalizer\0')
+            cpu.mem_write(b + 52, pack('<II', threads.stack, 0x40000))
+        else:
+            cpu.mem_write(b + 52, pack('<II', arm.stack, 0x100000))
     elif name == 'sceKernelGetThreadId':
-        return 10
+        return threads.current if threads else 10
     elif name == 'sceKernelGetThreadCpuAffinityMask':
         return 0x70000
     elif name == 'sceDisplaySetFrameBuf':
@@ -111,7 +157,7 @@ def service(name, a, b, c, d):
         return 1
     elif name == 'sceKernelGetTLSAddr':
         assert a < 1024
-        return 0x83000000 + a * 4
+        return (0x83100000 if threads and threads.current == 11 else 0x83000000) + a * 4
     elif name in ('sceClibMemcpy', 'sceClibMemmove'):
         cpu.mem_write(a, bytes(cpu.mem_read(b, c)))
         return a
@@ -139,7 +185,7 @@ def trace(cpu, pc, size, name):
     if name == 'RhCollect':
         calls['generation', cpu.reg_read(UC_ARM_REG_R0)] += 1
 for name, addr in arm.symbols.items():
-    if name in ('RhpNewFast', 'RhpAssignRef', 'RhpNewArrayFast', 'RhCollect', '__managed__Main', 'RhpGcAlloc') or 'EnumGcRefsInRegionConservatively' in name:
+    if name in ('RhInitialize', 'InitializeModules', 'Heap_Heap__Main', 'GC_Initialize', 'ProcessFinalizers', 'RhpNewFast', 'RhpAssignRef', 'RhpNewArrayFast', 'RhCollect', '__managed__Main', 'RhpGcAlloc') or 'EnumGcRefsInRegionConservatively' in name:
         arm.cpu.hook_add(UC_HOOK_CODE, trace, name, addr & ~1, addr & ~1)
 for name in arm.symbols:
     if '$' in name:
@@ -153,7 +199,12 @@ try:
     result = arm.call('main', count=120000000)
     assert result == 0, result
     assert not any(mutexes.values())
-    if package:
+    if full:
+        assert threads.started and threads.switches >= 2
+        assert calls['RhInitialize'] == calls['InitializeModules'] == calls['Heap_Heap__Main'] == 1
+        assert calls['RhCollect'] >= 1 and calls['RhpNewArrayFast'] >= 128
+        print('PASS full CoreLib List<byte[]> and GC.Collect()', calls['RhpNewArrayFast'], 'array helper calls')
+    elif package:
         assert calls['__managed__Main'] == 1 and calls['RhpNewArrayFast'] == 2048
         assert calls['RhpNewFast'] == 16 and calls['RhpAssignRef'] == 2079
         assert 0 < calls['RhpGcAlloc'] < calls['RhpNewArrayFast'] + calls['RhpNewFast']
@@ -177,6 +228,7 @@ try:
         print('PASS ARM32 strong survival and weak clearing after two full collections')
     print('Reservations', [n for addr, n in blocks.values() if addr != framebuffer])
 except Exception:
+    print(calls)
     print(list(last))
     for reg in (UC_ARM_REG_PC, UC_ARM_REG_LR):
         addr = cpu.reg_read(reg)

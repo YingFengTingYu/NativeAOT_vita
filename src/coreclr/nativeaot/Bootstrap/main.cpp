@@ -232,7 +232,9 @@ int main(int argc, char* argv[])
     if (initval != 0)
         return initval;
 
+#ifndef TARGET_VITA // newlib has no process descriptor rlimit
     minipal_increase_descriptor_limit();
+#endif
 
 #if defined(DEBUG) && defined(_WIN32)
     // work around Debug UCRT shutdown issues: https://github.com/dotnet/runtime/issues/108640

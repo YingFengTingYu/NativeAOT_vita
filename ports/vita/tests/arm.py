@@ -18,6 +18,8 @@ class Arm:
     stack = 0x70000000
 
     def __init__(self, filename, vpk=None, rebase=False):
+        self.threads = None
+        self.segments = []
         self.cpu = cpu = Uc(UC_ARCH_ARM, UC_MODE_ARM)
         cpu.ctl_set_cpu_model(UC_CPU_ARM_CORTEX_A9)
         cpu.reg_write(UC_ARM_REG_C1_C0_2, 0xf << 20)
@@ -31,6 +33,7 @@ class Arm:
                 if s['p_type'] != 'PT_LOAD':
                     continue
                 addr = s['p_vaddr']
+                self.segments.append((addr, s['p_memsz']))
                 start = addr & ~4095
                 cpu.mem_map(start, (addr - start + s['p_memsz'] + 4095) & ~4095)
                 cpu.mem_write(addr, s.data())
@@ -41,7 +44,7 @@ class Arm:
         with ZipFile(filename) as archive:
             assert archive.testzip() is None
             exe = archive.read('eboot.bin')
-            assert b'NAOT00002\0' in archive.read('sce_sys/param.sfo')
+            assert b'\0TITLE_ID\0' in archive.read('sce_sys/param.sfo')
         assert exe[:4] == b'SCE\0' and len(exe) == unpack_from('<Q', exe, 32)[0]
         eh, ph = unpack_from('<QQ', exe, 64)
         segments, = unpack_from('<Q', exe, 88)
@@ -59,6 +62,7 @@ class Arm:
                 break
             assert kind == 1
             base = (0x82000000, 0x86000000)[i] if rebase else addr
+            self.segments.append((base, memsz))
             bases.append(base)
             self.cpu.mem_map(base, (memsz + 4095) & ~4095)
             self.cpu.mem_write(base, data)
@@ -83,7 +87,10 @@ class Arm:
             cpu.reg_write(reg, args[i] if i < len(args) else 0)
         cpu.reg_write(UC_ARM_REG_SP, sp)
         cpu.reg_write(UC_ARM_REG_LR, self.stop | 1)
-        cpu.emu_start(self.symbols[name], self.stop, count=count)
+        if self.threads:
+            self.threads.run(self.symbols[name], count)
+        else:
+            cpu.emu_start(self.symbols[name], self.stop, count=count)
         pc = cpu.reg_read(UC_ARM_REG_PC)
         assert pc == self.stop and cpu.reg_read(UC_ARM_REG_SP) == sp, (name, hex(pc))
         return cpu.reg_read(UC_ARM_REG_R0)
