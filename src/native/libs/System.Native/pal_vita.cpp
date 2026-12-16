@@ -141,8 +141,8 @@ void SystemNative_LogError(uint8_t* data, int32_t length)
         fwrite(data, 1, length, stderr);
 }
 
-// Only anonymous private read/write mappings are expressible as regular
-// Vita user memory. Report unsupported page permissions to the caller.
+void* VitaMapFile(uint64_t length, int32_t protection, int32_t flags, intptr_t fd, int64_t offset);
+bool VitaUnmapFile(void* base, uint64_t length);
 void* SystemNative_MMap(void* address, uint64_t length, int32_t protection,
                         int32_t flags, intptr_t fd, int64_t offset)
 {
@@ -151,6 +151,7 @@ void* SystemNative_MMap(void* address, uint64_t length, int32_t protection,
         errno = EINVAL;
         return nullptr;
     }
+    if (!address && fd >= 0) return VitaMapFile(length, protection, flags, fd, offset);
     if (address || protection != 3 || flags != 0x12 || fd != -1 || offset != 0)
     {
         errno = ENOTSUP;
@@ -177,6 +178,7 @@ int32_t SystemNative_MProtect(void* p, uint64_t length, int32_t protection)
 
 int32_t SystemNative_MUnmap(void* p, uint64_t length)
 {
+    if (VitaUnmapFile(p, length)) return 0;
     if (length <= SIZE_MAX && GCToOSInterface::VirtualRelease(p, static_cast<size_t>(length)))
         return 0;
     errno = EINVAL;

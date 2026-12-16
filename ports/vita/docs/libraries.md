@@ -119,3 +119,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 ## 文件监听
 
 执行 ./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime 后，激活并运行 dotnet run --project samples/Watch -c Release -p:VitaVerify=exit。2026-12-17 00:21:49，Vita3K NAOT00028 的 FileSystemWatcher 收到 a.txt 创建、追加、a.txt 改名为 b.txt 和 b.txt 删除四类通知，校验名称后返回 0。按 .NET Unix 实现要求，将应用文件适配层的成功操作编码为 inotify 事件记录，使用 newlib 管道唤醒读取线程。队列上限 16 KiB，容量不足会发送溢出通知。只覆盖本进程经 System.Native 产生的事件，不能检测其他进程、存储卡外部变更或直接调用原生文件接口的操作。
+
+## 只读与私有文件视图
+
+在 ports/vita 执行 ./eng/system-native.ps1、./eng/full-runtime.ps1 -ReuseRuntime、. ./activate.ps1 和 dotnet run --project samples/Views -c Release -p:VitaVerify=exit。2026-12-17 00:36:25，Vita3K NAOT00031 从 4109 字节处读取 7919 字节并逐字节比较，在偏移 8195 的私有视图上写入、Flush、重新读回，再比较整个原文件，均符合预期，返回 0。
+
+Vita 没有按需分页的文件 mmap。MemoryMappedFile 对常规文件的 Read 和 CopyOnWrite 视图在创建时复制这段内容，销毁后释放内存块。按视图长度计入原生内存预算。读取大资源请使用小视图或流。其他句柄事后修改文件不会更新已有视图，没有内核只读保护、共享写入、具名映射或执行权限。

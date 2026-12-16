@@ -9,6 +9,7 @@
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/clib.h>
 #include <psp2/kernel/rng.h>
+#include <psp2/kernel/sysmem.h>
 #include "pal_io.h"
 #include "pal_uid.h"
 #include <psp2/appmgr.h>
@@ -641,10 +642,102 @@ int64_t SystemNative_SysConf(int32_t name)
     return -1;
 }
 
-// There is no file-backed mmap, POSIX shared memory or memfd on this target.
+// Vita does not support POSIX shared memory or memfd.
 int32_t SystemNative_IsMemfdSupported(void) { return 0; }
 intptr_t SystemNative_MemfdCreate(const char* name, int32_t readOnly) { errno = ENOTSUP; return -1; }
 intptr_t SystemNative_ShmOpen(const char* name, int32_t flags, int32_t mode) { errno = ENOTSUP; return -1; }
 int32_t SystemNative_ShmUnlink(const char* name) { errno = ENOTSUP; return -1; }
 int32_t SystemNative_MAdvise(void* p, uint64_t size, int32_t advice) { errno = ENOTSUP; return -1; }
-int32_t SystemNative_MSync(void* p, uint64_t size, int32_t flags) { errno = ENOTSUP; return -1; }
+// Vita has no page-fault backed mapping. Materialize the requested range
+// eagerly. A private view owns its copy and must never write it back.
+typedef struct VitaView
+{
+    void* base;
+    size_t size;
+    SceUID block;
+    struct VitaView* next;
+} VitaView;
+static VitaView* s_views;
+
+void* VitaMapFile(uint64_t length, int32_t protection, int32_t flags, intptr_t fd, int64_t offset)
+{
+    if (offset < 0 || (offset & 4095) || !length || length > UINT32_MAX - 4095)
+    {
+        errno = EINVAL;
+        return NULL;
+    }
+    if (fd < 0 || (protection != PAL_PROT_READ && protection != (PAL_PROT_READ | PAL_PROT_WRITE)) ||
+        (flags != PAL_MAP_PRIVATE && !(flags == PAL_MAP_SHARED && protection == PAL_PROT_READ)))
+    {
+        errno = ENOTSUP;
+        return NULL;
+    }
+    struct stat st;
+    if (fstat(fd, &st) != 0) return NULL;
+    if (!S_ISREG(st.st_mode) || offset >= st.st_size) { errno = EINVAL; return NULL; }
+    size_t available = (uint64_t)(st.st_size - offset) < length ? (size_t)(st.st_size - offset) : (size_t)length;
+    size_t rounded = ((size_t)length + 4095) & ~(size_t)4095;
+    VitaView* v = calloc(1, sizeof(*v));
+    if (!v) { errno = ENOMEM; return NULL; }
+    v->block = sceKernelAllocMemBlock("NativeAOT.View", SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_RW, rounded, NULL);
+    if (v->block < 0 || sceKernelGetMemBlockBase(v->block, &v->base) < 0)
+    {
+        if (v->block >= 0) sceKernelFreeMemBlock(v->block);
+        free(v);
+        errno = ENOMEM;
+        return NULL;
+    }
+    for (size_t pos = 0; pos < available;)
+    {
+        size_t left = available - pos;
+        int32_t n = SystemNative_PRead(fd, (uint8_t*)v->base + pos, (int32_t)(left > 65536 ? 65536 : left), offset + pos);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0)
+        {
+            int error = n == 0 ? EIO : errno;
+            sceKernelFreeMemBlock(v->block);
+            free(v);
+            errno = error;
+            return NULL;
+        }
+        pos += n;
+    }
+    memset((uint8_t*)v->base + available, 0, rounded - available);
+    v->size = (size_t)length;
+    LockIoState();
+    v->next = s_views;
+    s_views = v;
+    UnlockIoState();
+    return v->base;
+}
+
+bool VitaUnmapFile(void* base, uint64_t length)
+{
+    LockIoState();
+    VitaView** slot = &s_views;
+    while (*slot && ((*slot)->base != base || (*slot)->size != length)) slot = &(*slot)->next;
+    VitaView* v = *slot;
+    if (v) *slot = v->next;
+    UnlockIoState();
+    if (!v) return false;
+    int status = sceKernelFreeMemBlock(v->block);
+    free(v);
+    return status >= 0;
+}
+
+int32_t SystemNative_MSync(void* p, uint64_t size, int32_t flags)
+{
+    // Neither a read-only nor a copy-on-write view has dirty backing pages.
+    LockIoState();
+    for (VitaView* view = s_views; view; view = view->next)
+    {
+        if (view->base == p && size <= view->size)
+        {
+            UnlockIoState();
+            return 0;
+        }
+    }
+    UnlockIoState();
+    errno = ENOTSUP;
+    return -1;
+}
