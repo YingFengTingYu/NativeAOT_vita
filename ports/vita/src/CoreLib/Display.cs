@@ -6,18 +6,9 @@ public static unsafe class Display
 {
     public const int Width = 960, Height = 544;
 
-    private struct Frame
-    {
-        public uint Size;
-        public uint* Base;
-        public uint Pitch, Format, Width, Height;
-    }
-
     [DllImport("__Internal")] private static extern uint* vita_framebuffer();
-    [DllImport("__Internal")] private static extern int sceDisplaySetFrameBuf(Frame* frame, int sync);
-    [DllImport("__Internal")] private static extern int sceDisplayWaitVblankStart();
 
-    public static int WaitForVBlank() => sceDisplayWaitVblankStart();
+    public static int WaitForVBlank() => Native.sceDisplayWaitVblankStart();
 
     public static int Show(string text)
     {
@@ -57,12 +48,12 @@ public static unsafe class Display
             }
         }
 
-        Frame frame;
-        frame.Size = (uint)sizeof(Frame);
+        SceDisplayFrameBuf frame;
+        frame.Size = (uint)sizeof(SceDisplayFrameBuf);
         frame.Base = pixels;
         frame.Pitch = frame.Width = Width;
         frame.Height = Height;
         frame.Format = 0; // SCE_DISPLAY_PIXELFORMAT_A8B8G8R8
-        return sceDisplaySetFrameBuf(&frame, 1);
+        return Native.sceDisplaySetFrameBuf(&frame, 1);
     }
 }

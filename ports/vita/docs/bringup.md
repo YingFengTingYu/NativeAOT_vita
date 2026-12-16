@@ -60,3 +60,9 @@ python tests/hello.py
 `./eng/corelib.ps1`、`./eng/private-cli.ps1`、`./eng/workload.ps1` 已接入 setup。激活后用 `dotnet new vita -o Hello` 在仓库外带空格的临时目录创建项目，仅生成 Hello.csproj 和 Program.cs。无参数 `dotnet publish` 生成 bin/Release/net11.0-vita/publish/Hello.vpk。带空格的 `-o` 自定义输出目录也通过。用同次 obj/Release/net11.0-vita/vita 下的 ELF 和发布的 VPK 重新执行 tests/hello.py，全部通过。只在 .tools/dotnet 下安装开发 workload，依赖源码树中的编译器、脚本和工具。
 
 重复安装曾在私有 CLI 的 hostfxr.dll 被构建服务器占用时失败。改用 robocopy 增量复制固定版本组件，保留匹配文件。再次执行 private-cli.ps1 和 workload.ps1 成功。
+
+## 首批 VitaSDK 绑定
+
+运行 `./eng/bindings.ps1 -Check`，预处理 VitaSDK 头文件并在相应 stub 库中核对函数名，使用 Vita GCC 静态断言核对枚举宽度、结构大小和关键偏移。首轮检查发现 sceIoOpen 由 SceLibKernel 导出，读、写、关闭由 SceIofilemgr 导出，已按实测修正。运行 `./eng/bindings.ps1` 重新生成代码，`./eng/corelib.ps1` 更新开发用程序集。
+
+`./tests/bindings.ps1` 通过。测试自动生成独立托管导出，强制 ILC 编译全部 21 个直接调用，检查未解析导入及链接后符号，再转成 SELF。设置上述 PYTHONPATH 后运行 `python tests/layout.py`，Cortex-A9 上 5 个托管结构的大小与关键偏移通过。Hello 改用生成的显示与手柄接口后，tests/hello.py 再次通过。尚未在设备上验证触控、音频、文件或 GXM 功能。

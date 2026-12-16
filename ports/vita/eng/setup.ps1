@@ -56,6 +56,7 @@ try {
     Pop-Location
 }
 
+& "$PSScriptRoot/bindings.ps1" -Check
 & "$PSScriptRoot/corelib.ps1"
 & "$PSScriptRoot/private-cli.ps1"
 & "$PSScriptRoot/workload.ps1"
