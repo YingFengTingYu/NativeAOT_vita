@@ -26,6 +26,10 @@ dotnet publish ./artifacts/MyGame -c Release -o ./artifacts/out
 dotnet publish ./samples/Hello -c Release -o ./artifacts/publish
 ```
 
+## 打包资源
+
+项目中可添加 `<ItemGroup><VitaAsset Include="message.txt" PackagePath="data/hello.txt" /></ItemGroup>`，运行时从 `app0:data/hello.txt` 读取。省略 PackagePath 时保留项目相对路径。可在 PropertyGroup 设置 `<VitaIcon>my-icon.png</VitaIcon>`，提供 128 × 128 的索引色 PNG。示例见 [Devices](samples/Devices)。
+
 ## 写应用
 
 模板只生成 [项目文件](samples/Hello/Hello.csproj) 和 [Program.cs](samples/Hello/Program.cs)。使用 `Microsoft.NET.Sdk`、`net11.0-vita` 和无参数的静态 Main。修改项目的 `VitaTitle`、`VitaVersion` 和 `VitaTitleId`。版本格式为 01.00，本示例的 ID 为 NAOT00001。安装多个项目时给每个项目分配唯一的四个大写字母加五位数字的 ID，避免覆盖已有应用。

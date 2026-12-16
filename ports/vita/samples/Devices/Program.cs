@@ -6,13 +6,13 @@ static unsafe class Program
     static int Main()
     {
         if (SCE_AUDIODEC_ROUND_UP(257) != 512 || !SCE_S_ISDIR((uint)SceIoAccessMode.SCE_S_IFDIR)) return 10;
-        fixed (byte* path = "app0:sce_sys/param.sfo\0"u8)
+        fixed (byte* path = "app0:data/hello.txt\0"u8)
         {
             int fd = sceIoOpen(path, (int)SceIoMode.SCE_O_RDONLY, 0);
             if (fd < 0) return 11;
             uint word;
             int n = sceIoRead(fd, &word, sizeof(uint));
-            if (sceIoClose(fd) < 0 || n != 4 || word != 0x46535000) return 12;
+            if (sceIoClose(fd) < 0 || n != 4 || word != 0x41544956) return 12;
         }
 
         SceCtrlData pad;

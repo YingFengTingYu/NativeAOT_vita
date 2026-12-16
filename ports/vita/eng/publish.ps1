@@ -13,4 +13,4 @@ if ($env:VITA_RUNTIME -eq 'Full') {
 }
 & "$PSScriptRoot/link.ps1" -Name $name -Output $output
 & "$PSScriptRoot/pack.ps1" -Name $name -Output $output -PublishDir $publish `
-    -TitleId $env:VITA_TITLE_ID -Version $env:VITA_VERSION -Title $env:VITA_TITLE
+    -TitleId $env:VITA_TITLE_ID -Version $env:VITA_VERSION -Title $env:VITA_TITLE -Icon $env:VITA_ICON -Manifest $env:VITA_MANIFEST

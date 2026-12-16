@@ -93,3 +93,7 @@ Get-FileHash ./artifacts/publish/Hello.vpk
 ## 发布指令检查
 
 2026-12-16 的 ./tests/smoke.ps1 在含空格的临时目录通过，覆盖默认完整 CoreLib 的 Hello、Bootstrap 自定义输出、非法 ID、21 个导入、五个结构和除法。objdump 在完整托管符号表上的名称查找耗时较长，现用 objcopy 仅为反汇编构造临时副本，保留 ARM ELF 的 $a、$t、$d 映射。./tests/divide.ps1 额外用汇编器分别生成 ARM 和 Thumb 的 SDIV 与 UDIV，四个负例均拒绝。原对象仍用于读取架构属性、检查重定位和链接。
+
+## 自定义资源
+
+2026-12-16 执行 dotnet run --project samples/Devices -c Release -p:VitaVerify=exit -p:VitaIcon=$pwd/assets/icon0.png，样例已改为读回随包部署的 app0:data/hello.txt，首四字节 VITA 正确，返回 0。随后的 ./tests/assets.ps1 逐字节核对指定图标和含空格文件名的资源，验证 8 个非法或重复包路径会失败。自动化验证的 eboot 在 obj 下，普通发布不包含诊断包装。
