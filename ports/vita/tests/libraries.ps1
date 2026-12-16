@@ -10,6 +10,16 @@ $emulator = (Resolve-Path -LiteralPath $Vita3KPath).Path
 $log = Join-Path (Split-Path $emulator) portable/vita3k.log
 $evidence = [ordered]@{
     Json = @()
+    Saves = @('Copy and exclusive create OK','Move collision OK','Overwrite OK','Replace and backup OK')
+    Storage = @('Environment OK pid=','Aligned realloc OK','Temporary file OK','Temporary directory OK',
+                'Current directory OK','Timestamps OK','Storage space OK')
+    Diagnostics = @('RaiseSaveError','Managed stack OK')
+    Pipes = @('Anonymous pipe OK')
+    Zones = @('IANA offsets and DST OK','TZ override OK')
+    Locks = @('Range overlap, split and close OK')
+    Watch = @('Created OK','Changed OK','Renamed OK','Deleted OK')
+    Views = @('Unaligned read-only view OK','Copy-on-write isolation OK')
+    Cultures = @('Concurrent ICU OK','Chinese date','ICU date, number, casing, normalization, collation and IDN OK')
     Files = @('Vita standard output','Vita standard error','Vita files OK')
     Sockets = @('TCP loopback OK','UDP loopback OK','ConnectAsync OK','AcceptAsync OK','Async socket rearm OK')
     Http = @('HTTP loopback OK')

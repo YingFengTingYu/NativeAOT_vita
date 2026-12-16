@@ -10,7 +10,7 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 
 ## 标准引用与运行库选择
 
-2026-12-16 完整模式使用已安装的 Microsoft.NETCore.App.Ref 11.0.1 编译应用和 Vita.dll，包含框架源码生成器。eng/libraries.ps1 固定 Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm 11.0.1 的包哈希，逐项读取 PE 头，只选 180 个 IL-only 库，拒绝预编译本机映像及 CoreLib、TypeLoader 和 Reflection.Execution 替换。原生运行时、这三个私有程序集和交叉 JIT 仍从本仓库构建。ILC 目标仍是 Vita。这个包从未用作 Vita 运行时包，未引入其中任何 Linux 本机库。独立 ZIP 只携带选出的托管 DLL。能编译不代表涉及系统调用的所有成员都能运行。
+2026-12-16 完整模式使用已安装的 Microsoft.NETCore.App.Ref 11.0.1 编译应用和 Vita.dll，包含框架源码生成器。eng/libraries.ps1 固定 Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm 11.0.1 的包哈希，逐项读取 PE 头，只选 180 个 IL-only 库，拒绝预编译本机映像及 CoreLib、TypeLoader、Reflection.Execution 和 StackTraceMetadata 替换。原生运行时、这四个私有程序集和交叉 JIT 仍从本仓库构建。ILC 目标仍是 Vita。这个包从未用作 Vita 运行时包，未引入其中任何 Linux 本机库。独立 ZIP 只携带选出的托管 DLL。能编译不代表涉及系统调用的所有成员都能运行。
 
 ## 传递依赖
 
@@ -42,7 +42,7 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 
 ## HTTP 和文件扩展
 
-./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime 后执行 dotnet run --project samples/Http -c Release -p:VitaVerify=exit。等待连接用 TcpListener，HttpClient 使用关闭代理的 SocketsHttpHandler。地址由监听器在 127.0.0.1 自动选择端口，服务端只在路径与方法匹配时返回正确正文。2026-12-16 23:21:07 Vita3K NAOT00018 报 HTTP loopback OK 和 managed-exit 0。此项只验证 HTTP/1.1。网络接口信息使用 SceNetCtl 查询默认 IPv4 连接，无法订阅 Unix 路由通知。文件向量 I/O 逐段调用 newlib，短传输时停止，不承诺跨段原子性。没有文件映射、memfd 或 POSIX 共享内存时报告不支持。
+./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime 后执行 dotnet run --project samples/Http -c Release -p:VitaVerify=exit。等待连接用 TcpListener，HttpClient 使用关闭代理的 SocketsHttpHandler。地址由监听器在 127.0.0.1 自动选择端口，服务端只在路径与方法匹配时返回正确正文。2026-12-16 23:21:07 Vita3K NAOT00018 报 HTTP loopback OK 和 managed-exit 0。此项只验证 HTTP/1.1。网络接口信息使用 SceNetCtl 查询默认 IPv4 连接，无法订阅 Unix 路由通知。文件向量 I/O 逐段调用 newlib，短传输时停止，不承诺跨段原子性。memfd 和 POSIX 共享内存不可用。文件映射支持范围见下文。
 
 ## 压缩和 ZIP
 
@@ -137,3 +137,25 @@ Vita 没有按需分页的文件 mmap。MemoryMappedFile 对常规文件的 Read
 VitaSDK 包 icu4c-73.2-1-vita 的库缺少 ubrk 和 usearch 接口。脚本固定包和上游 73.2 源码的 SHA-256，以 Cortex-A9 参数构建 common 和 i18n，静态编译本仓库的 System.Globalization.Native。将 SDK 的小端资源合成 CmnD 数据，与应用一起链接。ICU 数据约 32 MB，示例验证包的 eboot.bin 为 36,670,376 字节。包内包含 licenses/icu.txt。应用应预留原生内存。
 
 首次启动在 std::call_once 抛出 system_error，abort 调用栈指向 ICU 的 umtx_init，nm 显示 pthread_once 等弱引用未解析。现在链接 ICU 时引入 VitaSDK 的 pthread 实现并由链接器回收未用节。2026-12-17 00:39:18，Vita3K NAOT00029 上 4 个 Task.Run 首次使用土耳其语大写成功。中文日期为 2026年12月17日星期四，德语小数格式与反解析、Unicode NFC、去重音比较和 IDN 转 ASCII 均通过，退出 0。这些检查没有验证设备语言自动选择、字体或屏幕排版。
+
+## libnx 对照
+
+2026-12-17 只读核对 [libnx d34f1d9b41a](https://github.com/YingFengTingYu/NativeAOT_libnx/tree/d34f1d9b41a/ports/libnx) 源码与本机 preview3 SDK。未重跑 Switch。两库并列放置时从 Vita 仓库根执行下列命令。
+
+```powershell
+./ports/vita/tests/bcl-exports.ps1 -LibnxList ../NativeAOT_libnx/artifacts/libnx/preview3/sdk/runtime/directpinvoke.txt
+```
+
+按 entrypoints.c 的 277 个不同 SystemNative_* 名称取交集，Vita 的 vita-full.a 命中 200，libnx 命中 177。这 177 个名称都能在 Vita 找到。libnx 的 directpinvoke.txt 包含 180 个 SystemNative_* 名称，与本地 libSystem.Native.a 的 ar 符号索引一致。另三个名称是 GetFileSystemType、LibnxGetCurrentIpv4Config 和 LibnxQuiesceSocketEvents。仅统计同名入口，包含会返回不支持的实现。未计纯托管功能、加密、ICU 或压缩，也没有将其他操作系统专用入口视为 Vita 的功能要求。
+
+| 功能 | Vita 证据 | libnx 源码和本地 SDK |
+|---|---|---|
+| 文件与存档 | 已验复制、改名、覆盖、替换和备份 | pal_libnx_io.c 有读取、写入、复制和改名，硬链接不支持。未复验覆盖和备份语义 |
+| 临时路径与时间 | 临时文件和目录、时间戳及空间查询已验 | 未找到 MksTemps、MkdTemp、UTimensat、FUTimens、GetSpaceInfoForMountPoint |
+| 匿名管道、进程内文件锁与监听 | 已验样例，见各节限制 | 未找到 Pipe、LockFileRegion 和 INotify 系列入口 |
+| 文件视图 | 只读和私有快照 | pal_libnx.c 的 MMap 仅接受匿名私有映射 |
+| 区域和时区 | 可选 ICU 73.2 与 TZif 规则，默认均关闭 | SDK 声明固定区域设置，未找到同类时区数据打包步骤 |
+| 压缩 | 四种编解码及 ZIP 已验 | 包含 Compression.Native、zlib、Brotli 与 Zstandard 库 |
+| 网络与加密 | IPv4 回环、摘要、签名和本地 TLS 证书正反例已验，DNS 单独测 | 有 socket、IPv4 配置和事件适配，Libnx 加密库提供摘要和随机数，未见完整 TLS 后端 |
+
+在 ports/vita 执行 ./tests/libraries.ps1 可复测离线用例。每轮先匹配新生成的运行标记、已安装 eboot.bin 哈希和托管返回值，再核对各功能输出。
