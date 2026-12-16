@@ -1,0 +1,158 @@
+#requires -Version 7.3
+[CmdletBinding(DefaultParameterSetName='Machine')]
+param(
+    [Parameter(Mandatory,ParameterSetName='Machine')][switch]$System,
+    [Parameter(Mandatory,ParameterSetName='Portable')][string]$DotNetRoot,
+    [string]$Archive, [switch]$Uninstall
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
+    throw 'Use Windows x64 PowerShell 7.3 or newer.'
+}
+$version = '11.0.1-dev.1'
+$sha = '@ARCHIVE_SHA256@'
+$band = '11.0.100'
+if ($System) {
+    $DotNetRoot = "$env:ProgramFiles\dotnet"
+    $admin = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+    if (!$admin.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'Use an elevated PowerShell for -System. For a file-based SDK copy use -DotNetRoot.'
+    }
+}
+$root = (Get-Item -LiteralPath $DotNetRoot).FullName.TrimEnd('\')
+if (!(Test-Path -LiteralPath "$root\sdk\11.0.101\dotnet.dll") -or
+    !(Test-Path -LiteralPath "$root\shared\Microsoft.NETCore.App\11.0.1\coreclr.dll")) {
+    throw 'The selected SDK must include .NET SDK 11.0.101 and runtime 11.0.1.'
+}
+$msi = Test-Path -LiteralPath "$root\metadata\workloads\$band\installertype\msi"
+if ($msi -and !$System) { throw 'MSI installations require -System.' }
+$paths = [ordered]@{
+    Pack = "packs\NativeAOT.Vita.Sdk\$version"
+    Templates = "template-packs\nativeaot.vita.templates.$version.nupkg"
+    Manifest = "sdk-manifests\$band\nativeaot.vita\11.0.1"
+}
+if (!$msi) { $paths.Record = "metadata\workloads\$band\InstalledWorkloads\vita" }
+$owner = "NativeAOT.Vita.Installer"
+$record = "SOFTWARE\Microsoft\dotnet\InstalledWorkloads\Standalone\x64\$band\vita"
+$machine = [Microsoft.Win32.Registry]::LocalMachine
+function Assert-VitaLocation([string]$Path) {
+    $path = [IO.Path]::GetFullPath($Path)
+    if (!$path.StartsWith("$root\", [StringComparison]::OrdinalIgnoreCase)) { throw "Invalid destination $path" }
+    while ($path -ne $root) {
+        if ((Test-Path -LiteralPath $path) -and ((Get-Item -Force -LiteralPath $path).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Refusing to follow link $path"
+        }
+        $path = [IO.Path]::GetDirectoryName($path)
+    }
+}
+function Move-VitaFileOrFolder([string]$From, [string]$To) {
+    Assert-VitaLocation $From
+    Assert-VitaLocation $To
+    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($To)) | Out-Null
+    if ([IO.Directory]::Exists($From)) { [IO.Directory]::Move($From, $To) }
+    else { [IO.File]::Move($From, $To) }
+}
+
+foreach ($relative in $paths.Values) { Assert-VitaLocation "$root\$relative" }
+$installed = $null
+if ($msi) {
+    $key = $machine.OpenSubKey($record)
+    if ($key) {
+        try {
+            $installed = $key.GetValue($owner)
+            if (!$installed -or $key.ValueCount -ne 1 -or $key.SubKeyCount) { throw 'Unmanaged Vita registration.' }
+        } finally { $key.Dispose() }
+    }
+} elseif (Test-Path -LiteralPath "$root\$($paths.Record)") {
+    $value = [IO.File]::ReadAllText("$root\$($paths.Record)")
+    if ($value -ne "$owner $version") { throw 'Unmanaged Vita registration.' }
+    $installed = $version
+}
+if ($installed -and $installed -ne $version) { throw "Uninstall Vita $installed with its own installer first." }
+if (!$installed) {
+    if ($Uninstall) { Write-Host 'No owned Vita workload to remove.'; return }
+    foreach ($relative in $paths.Values) {
+        if (Test-Path -LiteralPath "$root\$relative") { throw "Refusing to overwrite $relative" }
+    }
+}
+$stage = Join-Path $root ('.vita-stage-' + [guid]::NewGuid().ToString('N'))
+Assert-VitaLocation $stage
+[IO.Directory]::CreateDirectory($stage) | Out-Null
+$keep = $false
+try {
+    if (!$Uninstall) {
+        if ($sha -cnotmatch '^[0-9A-F]{64}$') { throw 'Use the installer generated alongside the release ZIP by eng/bundle.ps1.' }
+        $file = "NativeAOT_vita-$version-win-x64.zip"
+        if (!$Archive) {
+            $Archive = Join-Path $PSScriptRoot $file
+            if (!(Test-Path -LiteralPath $Archive)) {
+                $Archive = Join-Path $stage $file
+                Invoke-WebRequest "https://github.com/YingFengTingYu/NativeAOT_vita/releases/download/vita-v$version/$file" -OutFile $Archive
+            }
+        }
+        # Hold the file open until extraction is complete. The digest is part of the installer.
+        $stream = [IO.File]::OpenRead((Resolve-Path -LiteralPath $Archive).Path)
+        $kit = "$stage\Pack\Vita"
+        try {
+            if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) -cne $sha) { throw 'Vita ZIP SHA256 mismatch' }
+            $stream.Position = 0
+            [IO.Compression.ZipFile]::ExtractToDirectory($stream, $kit)
+        } finally { $stream.Dispose() }
+        $feed = "$kit\artifacts\feed"
+        [IO.Compression.ZipFile]::ExtractToDirectory("$feed\NativeAOT.Vita.Sdk.$version.nupkg", "$stage\Pack")
+        Copy-Item -LiteralPath "$feed\NativeAOT.Vita.Templates.$version.nupkg" -Destination "$stage\Templates"
+        New-Item -ItemType Directory -Path "$stage\Manifest" | Out-Null
+        foreach ($ext in 'json','targets') {
+            Copy-Item -LiteralPath "$kit\workload\WorkloadManifest.$ext" -Destination "$stage\Manifest"
+        }
+        & "$env:SystemRoot\System32\tar.exe" -xf "$kit\.tools\vitasdk.tar.bz2" -C "$kit\.tools"
+        foreach ($file in 'Sdk/Sdk.props','Vita/.tools/vitasdk/bin/arm-vita-eabi-gcc.exe',
+                'Vita/.tools/compiler/ilc.exe','Vita/artifacts/sdk/full/vita-full.a','Vita/workload/Publish.targets') {
+            if (!(Test-Path -LiteralPath "$stage\Pack\$file")) { throw "Missing $file" }
+        }
+        if (!$msi) { [IO.File]::WriteAllText("$stage\Record", "$owner $version") }
+    }
+    $saved = @()
+    $added = @()
+    try {
+        if ($installed) {
+            foreach ($name in 'Record','Manifest','Templates','Pack') {
+                if ($paths.Contains($name) -and (Test-Path -LiteralPath "$root\$($paths[$name])")) {
+                    Move-VitaFileOrFolder "$root\$($paths[$name])" "$stage\old\$name"
+                    $saved += $name
+                }
+            }
+        }
+        if ($Uninstall) {
+            if ($msi) { $machine.DeleteSubKey($record, $false) }
+        } else {
+            foreach ($name in $paths.Keys) {
+                Move-VitaFileOrFolder "$stage\$name" "$root\$($paths[$name])"
+                $added += $name
+            }
+            if ($msi -and !$installed) {
+                $key = $machine.CreateSubKey($record)
+                try { $key.SetValue($owner, $version) }
+                catch { $machine.DeleteSubKey($record, $false); throw }
+                finally { $key.Dispose() }
+            }
+        }
+    } catch {
+        $keep = $true
+        [array]::Reverse($added)
+        foreach ($name in $added) { Move-VitaFileOrFolder "$root\$($paths[$name])" "$stage\$name" }
+        [array]::Reverse($saved)
+        foreach ($name in $saved) { Move-VitaFileOrFolder "$stage\old\$name" "$root\$($paths[$name])" }
+        $keep = $false
+        throw
+    }
+    if ($Uninstall) { Write-Host "Removed Vita $version from $root" }
+    else { Write-Host "Installed Vita $version in $root. Run dotnet new vita -n Hello." }
+} finally {
+    if ($keep) { Write-Warning "Rollback failed. Preserving files at $stage" }
+    elseif ((Split-Path -Parent $stage) -eq $root -and (Split-Path -Leaf $stage) -match '^\.vita-stage-[a-f0-9]{32}$') {
+        Assert-VitaLocation $stage
+        Remove-Item -LiteralPath $stage -Recurse -Force
+    }
+}

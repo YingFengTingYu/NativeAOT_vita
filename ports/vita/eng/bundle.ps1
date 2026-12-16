@@ -61,4 +61,8 @@ $tmp = "$stage.zip"
 Move-Item -LiteralPath $tmp -Destination $archive -Force
 $hash = (Get-FileHash -LiteralPath $archive).Hash
 "$hash  $([IO.Path]::GetFileName($archive))" | Set-Content -LiteralPath "$archive.sha256" -Encoding ascii
+$installer = Join-Path (Split-Path $archive) 'install-vita.ps1'
+$template = Get-Content -LiteralPath "$PSScriptRoot/install-vita.ps1.in" -Raw
+[IO.File]::WriteAllText($installer, $template.Replace('@ARCHIVE_SHA256@', $hash))
+"$((Get-FileHash -LiteralPath $installer).Hash)  install-vita.ps1" | Set-Content -LiteralPath "$installer.sha256" -Encoding ascii
 Write-Host "$archive $hash"

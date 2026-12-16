@@ -2,6 +2,10 @@
 
 用 Windows x64、PowerShell 7.3+ 和 .NET SDK 11.0.101 开发 `net11.0-vita` 应用。模板只生成 [项目文件](samples/Hello/Hello.csproj) 和 [Program.cs](samples/Hello/Program.cs)。发布时工作负载会编译 C#、提供原生入口、静态链接 VitaSDK，并打包可安装的 VPK。
 
+## 安装到已有 .NET SDK
+
+`eng/bundle.ps1` 在 `artifacts/dist` 生成安装脚本、ZIP 和各自的 SHA-256 文件。审核并验证脚本，将同版 ZIP 与脚本放在一起。安装器也支持在对应预发布版已上传后自动下载固定版本。管理员 PowerShell 中执行一次 `./install-vita.ps1 -System`，新终端直接使用 `dotnet new vita -n Hello` 和 `dotnet publish Hello -c Release`。卸载用 `./install-vita.ps1 -System -Uninstall`。详见[全局安装和回归步骤](docs/global.md)。
+
 ## 从本地 ZIP 开始
 
 先按[独立安装说明](docs/bundle.md)核对 SHA-256 并解压。下面的命令在解压后的目录执行。仅首次需要安装。新终端点载 activate.ps1 即可使用私有 CLI。

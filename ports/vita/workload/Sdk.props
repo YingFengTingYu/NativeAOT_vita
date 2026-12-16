@@ -1,5 +1,8 @@
 <Project>
   <PropertyGroup>
+    <!-- A global workload carries its own toolchain. Activated source builds supply both properties. -->
+    <VitaPortRoot Condition="'$(VitaPortRoot)' == '' And Exists('$(MSBuildThisFileDirectory)../Vita/workload/Publish.targets')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../Vita'))</VitaPortRoot>
+    <VitaPwsh Condition="'$(VitaPwsh)' == ''">pwsh.exe</VitaPwsh>
     <TargetPlatformVersion>1.0</TargetPlatformVersion>
     <TargetPlatformSupported>true</TargetPlatformSupported>
     <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
