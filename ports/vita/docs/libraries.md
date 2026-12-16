@@ -159,3 +159,7 @@ VitaSDK 包 icu4c-73.2-1-vita 的库缺少 ubrk 和 usearch 接口。脚本固�
 | 网络与加密 | IPv4 回环、摘要、签名和本地 TLS 证书正反例已验，DNS 单独测 | 有 socket、IPv4 配置和事件适配，Libnx 加密库提供摘要和随机数，未见完整 TLS 后端 |
 
 在 ports/vita 执行 ./tests/libraries.ps1 可复测离线用例。每轮先匹配新生成的运行标记、已安装 eboot.bin 哈希和托管返回值，再核对各功能输出。
+
+## 时间戳变更通知回归
+
+在原 Watch 示例中先创建 timestamp.txt 并开启监听，只调用 File.SetLastWriteTimeUtc。2026-12-17 00:41:58 Vita3K 复现等待 3 秒超时并退出 6。旧版合并 IN_ATTRIB 和 IN_MODIFY，使 .NET FileSystemWatcher 的单事件分派无法匹配。文件名和文件句柄的时间戳设置成功后现仅发送 IN_ATTRIB。执行 ./eng/system-native.ps1、./eng/full-runtime.ps1 -ReuseRuntime 并激活后用 dotnet run --project samples/Watch -c Release -p:VitaVerify=exit 复测。00:42:32 时间戳、创建、内容修改、改名、删除五项均已收到，退出 0。

@@ -148,7 +148,8 @@ int32_t SystemNative_UTimensat(const char* path, TimeSpec* times)
     for (int i = 0; i < 2; ++i)
         values[i] = (struct timeval){times[i].tv_sec, times[i].tv_nsec / 1000};
     if (utimes(p, values)) return -1;
-    NotifyPath(p, VitaAttrib | VitaModify);
+    // The managed watcher dispatches one inotify event type per record.
+    NotifyPath(p, VitaAttrib);
     return 0;
 }
 
@@ -159,7 +160,7 @@ int32_t SystemNative_FUTimens(intptr_t fd, TimeSpec* times)
     for (int i = 0; i < 2; ++i)
         values[i] = (struct timespec){times[i].tv_sec, times[i].tv_nsec};
     if (futimens(fd, values)) return -1;
-    NotifyFd(fd, VitaAttrib | VitaModify);
+    NotifyFd(fd, VitaAttrib);
     return 0;
 }
 
