@@ -58,6 +58,7 @@ try {
 
 & "$PSScriptRoot/bindings.ps1" -Check
 & "$PSScriptRoot/corelib.ps1"
+& "$PSScriptRoot/build-jit.ps1"
 & "$PSScriptRoot/full-corelib.ps1"
 & "$PSScriptRoot/sdk-libs.ps1"
 & "$PSScriptRoot/full-runtime.ps1"

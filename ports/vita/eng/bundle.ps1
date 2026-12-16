@@ -37,8 +37,9 @@ foreach ($file in 'LICENSE.TXT','THIRD-PARTY-NOTICES.TXT') {
 }
 $ilc = "$repo/artifacts/bin/coreclr/windows.x64.Release/ilc"
 Get-ChildItem $ilc -File | Where-Object {
-    $_.Extension -ne '.pdb' -and ($_.Name -notlike 'clrjit_*' -or $_.Name -eq 'clrjit_universal_arm_x64.dll')
+    $_.Extension -ne '.pdb' -and $_.Name -notlike 'clrjit_*'
 } | ForEach-Object { Copy-VitaBundleFile ".tools/compiler/$($_.Name)" $_.FullName }
+Copy-VitaBundleFile '.tools/compiler/clrjit_universal_arm_x64.dll' "$repo/artifacts/obj/vita/jit/jit/clrjit_universal_arm_x64.dll"
 foreach ($pack in 'Sdk','Templates') {
     dotnet pack "$root/workload/NativeAOT.Vita.$pack.nuspec" -o "$stage/artifacts/feed"
 }

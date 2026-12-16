@@ -78,6 +78,32 @@ PhaseStatus Compiler::fgInsertGCPolls()
 {
     PhaseStatus result = PhaseStatus::MODIFIED_NOTHING;
 
+#ifdef TARGET_ARM
+    if ((JitConfig.VitaLoopGcPolls() != 0) && (eeGetEEInfo()->targetAbi == CORINFO_NATIVEAOT_ABI))
+    {
+        // Vita userspace cannot hijack a running thread. Every cycle, including
+        // an irreducible one, must reach a poll or a managed/native transition.
+        // Recompute DFS after inlining and loop transforms. Block numbers are
+        // identities and do not establish dominance or a traversal order.
+        fgInvalidateDfsTree();
+        FlowGraphDfsTree* tree = fgComputeDfs();
+        for (BasicBlock* block : Blocks())
+        {
+            if (!tree->Contains(block) || !block->KindIs(BBJ_ALWAYS, BBJ_COND, BBJ_SWITCH))
+                continue;
+            for (BasicBlock* successor : block->Succs())
+            {
+                if (tree->Contains(successor) && tree->IsAncestor(successor, block))
+                {
+                    block->SetFlags(BBF_NEEDS_GCPOLL);
+                    optMethodFlags |= OMF_NEEDS_GCPOLLS;
+                    break;
+                }
+            }
+        }
+    }
+#endif
+
     if ((optMethodFlags & OMF_NEEDS_GCPOLLS) == 0)
     {
         return result;
