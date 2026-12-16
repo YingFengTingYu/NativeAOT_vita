@@ -45,3 +45,14 @@ Runtime/Full/CMakeLists.txt 的 ServerGC 库同时包含两个单元。以上为
 2026-12-16 编译了 45 个公共 C++ 文件和 xoshiro128pp.c。版本来自 eng/Versions.props，当前为 11.0.2。Vita 的 NATIVE_CONTEXT 为 ARM32 整数寄存器提供可写槽位，用于栈遍历器。尚未捕获内核上下文，尚未实现异步挂起和崩溃转储。startup.cpp 有上游 __security_cookie extern 初始化警告。common.o 经 Assert-VitaObject 检查，text 55561 字节。
 
 首次 ld -r 合并 Heap.o、common.o、阻塞式 wks.o 和 9 个汇编对象后保留 200 个未解析符号，其中 63 个是 SystemNative_*。该数字包含运行时自身引入的依赖和标准库，不能和单独 Heap.o 的 171 个导入相减。查看 artifacts/runtime/linked-imports.txt。ld -r 仅用于诊断，不能运行。
+
+## GC 内存接口
+
+```powershell
+./tests/memory.ps1
+./eng/runtime-link.ps1
+```
+
+2026-12-16 通过 7 组 Cortex-A9 Unicorn 测试。测试执行 memory.elf 中的 GCToOSInterface 代码，注入 4 个内核接口，验证零初始化、非整页请求、64 KiB 对齐、重复提交、范围保护、释放失败重试、释放后拒绝访问、错误回滚以及内存压力计算。加入 gc-memory.o 后，首次部分链接保留 190 个符号。链接器提示运行时使用 32 位枚举而 VitaSDK 启动对象使用短枚举，测试仅跨越整数和指针 ABI，仍需审查后续跨模块接口。
+
+使用普通用户内存，不使用 CDRAM。依据启动时 sceKernelGetFreeMemorySize 的 size_user 估算初始可用预算。每次预留都会占用整块物理内存，部分 decommit 和 reset 会清零，只有整块 release 才归还给内核。最多跟踪 256 块。当前不支持大页、NUMA 或系统写监视。内核对对齐选项的支持和实际分配上限尚未在 Vita3K 或真机验证。
