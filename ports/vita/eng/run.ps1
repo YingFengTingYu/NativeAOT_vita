@@ -3,7 +3,7 @@ param([Parameter(Mandatory)][string]$Settings, [ValidateRange(1,600)][int]$Timeo
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 foreach ($line in Get-Content -LiteralPath $Settings) {
-    if ($line -cnotmatch '^(VITA_(?:ICON|MANIFEST|RUNTIME|GC|SEGMENT|LIMIT|INPUT|REFS|OUTPUT|PUBLISH|TITLE_ID|TITLE|VERSION|VERIFY|EMULATOR))=(.*)$') {
+    if ($line -cnotmatch '^(VITA_(?:ICON|MANIFEST|RUNTIME|INVARIANT|GC|SEGMENT|LIMIT|INPUT|REFS|OUTPUT|PUBLISH|TITLE_ID|TITLE|VERSION|VERIFY|EMULATOR))=(.*)$') {
         throw "Invalid Vita launch settings in $Settings"
     }
     [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2])

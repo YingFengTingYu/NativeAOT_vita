@@ -18,7 +18,13 @@
       <PackagePath>usr/share/zoneinfo/%(RecursiveDir)%(Filename)%(Extension)</PackagePath>
     </VitaAsset>
   </ItemGroup>
+  <ItemGroup Condition="'$(VitaRuntime)' == 'Full' And '$(InvariantGlobalization)' == 'false' And '$(OutputType)' == 'Exe'">
+    <VitaAsset Include="$(VitaPortRoot)/artifacts/sdk/full/icu/LICENSE">
+      <PackagePath>licenses/icu.txt</PackagePath>
+    </VitaAsset>
+  </ItemGroup>
   <Target Name="CheckVitaRuntime" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(InvariantGlobalization)' == 'false' And ('$(VitaRuntime)' != 'Full' Or !Exists('$(VitaPortRoot)/artifacts/sdk/full/icu/libicudata.a'))" Text="Vita globalization requires Full and ICU. Run eng/icu.ps1 or reinstall the SDK." />
     <Error Condition="'$(VitaTimeZones)' == 'true' And !Exists('$(VitaPortRoot)/artifacts/sdk/zoneinfo-2026.2/zone.tab')" Text="Missing Vita time zone data. Run eng/zones.ps1 or reinstall the SDK." />
     <Error Condition="'$(VitaRuntime)' != 'Full' And '$(VitaRuntime)' != 'Bootstrap'" Text="VitaRuntime must be Full or Bootstrap." />
     <Error Condition="'$(VitaRuntime)' == 'Full' And !Exists('$(VitaPortRoot)/artifacts/sdk/full/vita-full.a')" Text="Vita runtime archive missing. Run setup.ps1 or install the Vita workload." />
@@ -30,7 +36,7 @@
   </PropertyGroup>
   <Target Name="PrepareVitaLaunch" AfterTargets="Build" Condition="'$(OutputType)' == 'Exe'">
     <ItemGroup>
-      <_VitaSettings Include="VITA_RUNTIME=$(VitaRuntime);VITA_GC=$(VitaEnableGC);VITA_SEGMENT=$(VitaGcSegmentMiB);VITA_LIMIT=$(VitaGcHeapHardLimitMiB);VITA_ICON=$(VitaIcon);VITA_MANIFEST=$(IntermediateOutputPath)vita/assets.txt;VITA_INPUT=$(TargetPath);VITA_REFS=$(IntermediateOutputPath)vita/runtime-references.txt;VITA_OUTPUT=$(IntermediateOutputPath)vita;VITA_PUBLISH=$(PublishDir);VITA_TITLE_ID=$(VitaTitleId);VITA_TITLE=$(VitaTitle);VITA_VERSION=$(VitaVersion)" />
+      <_VitaSettings Include="VITA_RUNTIME=$(VitaRuntime);VITA_INVARIANT=$(InvariantGlobalization);VITA_GC=$(VitaEnableGC);VITA_SEGMENT=$(VitaGcSegmentMiB);VITA_LIMIT=$(VitaGcHeapHardLimitMiB);VITA_ICON=$(VitaIcon);VITA_MANIFEST=$(IntermediateOutputPath)vita/assets.txt;VITA_INPUT=$(TargetPath);VITA_REFS=$(IntermediateOutputPath)vita/runtime-references.txt;VITA_OUTPUT=$(IntermediateOutputPath)vita;VITA_PUBLISH=$(PublishDir);VITA_TITLE_ID=$(VitaTitleId);VITA_TITLE=$(VitaTitle);VITA_VERSION=$(VitaVersion)" />
     </ItemGroup>
     <MakeDir Directories="$(IntermediateOutputPath)vita" />
     <!-- Use runtime assets selected by MSBuild, not NuGet's compile-only ref/ DLLs.

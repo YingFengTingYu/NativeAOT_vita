@@ -66,6 +66,7 @@ if ($LASTEXITCODE) { throw 'Vita ARM cross JIT build failed' }
 & "$PSScriptRoot/zones.ps1"
 & "$PSScriptRoot/compression.ps1"
 & "$PSScriptRoot/crypto.ps1"
+& "$PSScriptRoot/icu.ps1"
 & "$PSScriptRoot/sdk-libs.ps1"
 & "$PSScriptRoot/full-runtime.ps1"
 & "$PSScriptRoot/gc-runtime.ps1" -ReuseRuntime

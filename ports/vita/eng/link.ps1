@@ -19,6 +19,14 @@ if ($env:VITA_RUNTIME -eq 'Full') {
         "$root/artifacts/sdk/full/libcompression.a", "$root/artifacts/sdk/full/libz.a",
         '-Wl,--start-group', "$root/artifacts/sdk/full/libdotnetcrypto.a", "$root/artifacts/sdk/full/libssl.a",
         "$root/artifacts/sdk/full/libcrypto.a", '-lpthread','-Wl,--end-group', '-Wl,--wrap=__emutls_get_address','-lstdc++','-lm')
+    if ($env:VITA_INVARIANT -eq 'false') {
+        # libstdc++ uses weak pthread references. Pull in the implementations
+        # for std::call_once, locks and condition variables before section GC.
+        $icu = "$root/artifacts/sdk/full/icu"
+        $extra += @('-Wl,--start-group', "$icu/libdotneticu.a", "$icu/libicui18n.a", "$icu/libicuuc.a",
+            "$icu/libicudata.a", '-lstdc++','-Wl,--whole-archive','-lpthread','-Wl,--no-whole-archive',
+            '-lm','-Wl,--end-group')
+    }
     $libs = (Import-Csv "$root/bindings/sdk.tsv" -Delimiter "`t").library | Where-Object { $_ -and $_ -notin 'SceLibc','SceLibMonoBridge' } |
         Sort-Object -Unique | ForEach-Object { "-l${_}_stub" }
 } elseif ($env:VITA_GC -eq 'true') {

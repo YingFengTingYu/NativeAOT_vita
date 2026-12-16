@@ -1,0 +1,18 @@
+cmake_minimum_required(VERSION 3.18)
+project(VitaIcu LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+add_compile_options(-Os -ffunction-sections -fdata-sections -fno-short-enums)
+add_compile_definitions(U_STATIC_IMPLEMENTATION UCONFIG_NO_FILE_IO=1 U_HAVE_NL_LANGINFO_CODESET=0 U_CHARSET_IS_UTF8=1)
+include_directories("${ICU_SOURCE}/common" "${ICU_SOURCE}/i18n")
+# Vita has no dlopen. These are the ICU translation units that use it.
+set_source_files_properties("${ICU_SOURCE}/common/putil.cpp" "${ICU_SOURCE}/common/icuplug.cpp"
+    PROPERTIES COMPILE_DEFINITIONS U_ENABLE_DYLOAD=0)
+function(icu_library target folder definition)
+    file(STRINGS "${ICU_SOURCE}/${folder}/sources.txt" files REGEX "^[a-zA-Z0-9_-]+\\.cpp$")
+    list(TRANSFORM files PREPEND "${ICU_SOURCE}/${folder}/")
+    add_library(${target} STATIC ${files})
+    target_compile_definitions(${target} PRIVATE ${definition})
+endfunction()
+icu_library(icuuc common U_COMMON_IMPLEMENTATION)
+icu_library(icui18n i18n U_I18N_IMPLEMENTATION)

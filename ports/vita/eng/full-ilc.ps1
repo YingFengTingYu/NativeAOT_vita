@@ -23,6 +23,10 @@ $options = @("--runtimeopt:GCSegmentSize=$('{0:x}' -f ($SegmentMiB * 1MB))")
 if ($HeapLimitMiB) {
     $options += "--runtimeopt:GCHeapHardLimit=$('{0:x}' -f ($HeapLimitMiB * 1MB))"
 }
+$invariant = if ($env:VITA_INVARIANT -eq 'false') { 'false' } else { 'true' }
+if ($invariant -eq 'false') {
+    $options += @('--directpinvoke','libSystem.Globalization.Native','--directpinvoke','System.Globalization.Native')
+}
 $inputs = [ordered]@{}
 function Add-VitaReference([string]$Path) {
     $path = (Resolve-Path -LiteralPath $Path).Path
@@ -54,5 +58,5 @@ $inputs.Values | ForEach-Object { '"-r:' + $_ + '"' } | Set-Content -LiteralPath
     --feature:System.Diagnostics.Debugger.IsSupported=false --feature:System.Diagnostics.StackTrace.IsSupported=true --stacktracedata:frames `
     --feature:System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported=false `
     --feature:System.StartupHookProvider.IsSupported=false --feature:System.Text.Json.JsonSerializer.IsReflectionEnabledByDefault=false `
-    --feature:System.Resources.UseSystemResourceKeys=true --feature:System.Globalization.Invariant=true `
+    --feature:System.Resources.UseSystemResourceKeys=true "--feature:System.Globalization.Invariant=$invariant" `
     "-o:$Output"

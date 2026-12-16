@@ -129,3 +129,11 @@ Vita 没有按需分页的文件 mmap。MemoryMappedFile 对常规文件的 Read
 ## 联网 DNS 探针
 
 在可联网的测试环境单独执行 dotnet run --project samples/DnsProbe -c Release -p:VitaVerify=exit。此示例主动查询 example.com，不在离线套件里运行。2026-12-17 00:26:52，Vita3K NAOT00030 的 Dns.GetHostAddressesAsync 在超时前返回 IPv4 地址 198.18.0.94，验证地址族和非空结果后退出 0。该地址可能来自本地代理。这里只验证了当前网络环境的名字解析，不能由此推断公共服务器直连、IPv6 或公开 HTTPS 的证书信任。
+
+## 可选的区域设置与 Unicode
+
+在应用 csproj 的 PropertyGroup 写入 `<InvariantGlobalization>false</InvariantGlobalization>`。默认不链接 ICU。可与 VitaTimeZones 独立选择。源码构建在 ports/vita 执行 ./eng/icu.ps1，或使用包含此步骤的 ./eng/setup.ps1。激活后执行 dotnet run --project samples/Cultures -c Release -p:VitaVerify=exit。
+
+VitaSDK 包 icu4c-73.2-1-vita 的库缺少 ubrk 和 usearch 接口。脚本固定包和上游 73.2 源码的 SHA-256，以 Cortex-A9 参数构建 common 和 i18n，静态编译本仓库的 System.Globalization.Native。将 SDK 的小端资源合成 CmnD 数据，与应用一起链接。ICU 数据约 32 MB，示例验证包的 eboot.bin 为 36,670,376 字节。包内包含 licenses/icu.txt。应用应预留原生内存。
+
+首次启动在 std::call_once 抛出 system_error，abort 调用栈指向 ICU 的 umtx_init，nm 显示 pthread_once 等弱引用未解析。现在链接 ICU 时引入 VitaSDK 的 pthread 实现并由链接器回收未用节。2026-12-17 00:39:18，Vita3K NAOT00029 上 4 个 Task.Run 首次使用土耳其语大写成功。中文日期为 2026年12月17日星期四，德语小数格式与反解析、Unicode NFC、去重音比较和 IDN 转 ASCII 均通过，退出 0。这些检查没有验证设备语言自动选择、字体或屏幕排版。

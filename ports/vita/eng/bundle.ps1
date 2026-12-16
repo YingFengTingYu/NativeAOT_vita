@@ -32,6 +32,9 @@ foreach ($name in 'arm','full-ilc','ilc','link','pack','private-cli','publish','
     Copy-VitaBundleFile "eng/$name.ps1"
 }
 if (!(Test-Path "$root/artifacts/sdk/zoneinfo-2026.2/zone.tab")) { throw 'Run eng/zones.ps1 first' }
+foreach ($name in 'libdotneticu.a','libicui18n.a','libicuuc.a','libicudata.a','LICENSE') {
+    Copy-VitaBundleFile "artifacts/sdk/full/icu/$name"
+}
 foreach ($folder in 'assets','docs','samples','artifacts/sdk/zoneinfo-2026.2') {
     Get-ChildItem "$root/$folder" -File -Recurse |
         Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' } |
