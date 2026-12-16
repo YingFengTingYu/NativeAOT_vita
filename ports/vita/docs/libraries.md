@@ -179,3 +179,7 @@ VitaSDK 包 icu4c-73.2-1-vita 的库缺少 ubrk 和 usearch 接口。脚本固�
 Flipside 的 ZstdSharp 反向委托入口在链接期引用 RhGetCurrentThunkContext。01:15 确认 ARM32 RhCommonStub 向 RhpGetThunkData 返回的地址写入上下文，补入与运行时一致的线程局部存储。最小复现 tests/Delegate 直接把两个捕获不同常数的委托经 Marshal.GetFunctionPointerForDelegate 转为函数指针，又暴露 7 个缺少的跳板池符号。Vita 用 SELF 重定位的 Thumb-2 只读跳板和独立可写数据页，避免运行时生成可执行代码。每个块 256 项，最多 8 块，耗尽报告 E_OUTOFMEMORY。托管池回收单个槽位，块在进程内保留。
 
 在 ports/vita 执行 ./eng/full-runtime.ps1 -ReuseRuntime、. ./activate.ps1 和 dotnet run --project tests/Delegate -c Release -p:VitaVerify=exit。01:17:37，Vita3K NAOT00033 主线程和 Task.Run 工作线程各调用 128 次，求和分别为 8512 和 10304，返回 0。未覆盖无托管线程上下文的外部系统线程。
+
+### 控制 newlib 的独立堆
+
+Full 项目可传 `dotnet publish -p:VitaNativeHeapMiB=64`，范围 1 到 256 MiB。省略时使用 VitaSDK 默认值。用 `arm-vita-eabi-nm <app>.elf` 检查 `_newlib_heap_size_user`。此设置影响 malloc 和 NativeMemory，不替代托管 GC 分段与上限。用 Flipside 的 16 MiB 验证构建时，Vita3K 的 NativeResidentBuffer 在读常驻字体时抛出了 OutOfMemoryException。默认堆下游戏能播放开场，但大图集分配遇到 0x80024302。需要同时预算常驻字体、GC 和图形内存。

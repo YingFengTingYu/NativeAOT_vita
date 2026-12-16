@@ -37,7 +37,7 @@
   </PropertyGroup>
   <Target Name="PrepareVitaLaunch" AfterTargets="Build" Condition="'$(OutputType)' == 'Exe'">
     <ItemGroup>
-      <_VitaSettings Include="VITA_RUNTIME=$(VitaRuntime);VITA_INVARIANT=$(InvariantGlobalization);VITA_GC=$(VitaEnableGC);VITA_SEGMENT=$(VitaGcSegmentMiB);VITA_LIMIT=$(VitaGcHeapHardLimitMiB);VITA_ICON=$(VitaIcon);VITA_MANIFEST=$(IntermediateOutputPath)vita/assets.txt;VITA_INPUT=$(TargetPath);VITA_REFS=$(IntermediateOutputPath)vita/runtime-references.txt;VITA_OUTPUT=$(IntermediateOutputPath)vita;VITA_PUBLISH=$(PublishDir);VITA_TITLE_ID=$(VitaTitleId);VITA_TITLE=$(VitaTitle);VITA_VERSION=$(VitaVersion)" />
+      <_VitaSettings Include="VITA_RUNTIME=$(VitaRuntime);VITA_INVARIANT=$(InvariantGlobalization);VITA_GC=$(VitaEnableGC);VITA_NATIVE_HEAP=$(VitaNativeHeapMiB);VITA_SEGMENT=$(VitaGcSegmentMiB);VITA_LIMIT=$(VitaGcHeapHardLimitMiB);VITA_ICON=$(VitaIcon);VITA_MANIFEST=$(IntermediateOutputPath)vita/assets.txt;VITA_INPUT=$(TargetPath);VITA_REFS=$(IntermediateOutputPath)vita/runtime-references.txt;VITA_OUTPUT=$(IntermediateOutputPath)vita;VITA_PUBLISH=$(PublishDir);VITA_TITLE_ID=$(VitaTitleId);VITA_TITLE=$(VitaTitle);VITA_VERSION=$(VitaVersion)" />
     </ItemGroup>
     <MakeDir Directories="$(IntermediateOutputPath)vita" />
     <!-- Use runtime assets selected by MSBuild, not NuGet's compile-only ref/ DLLs.

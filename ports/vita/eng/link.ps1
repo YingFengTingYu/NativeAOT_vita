@@ -19,6 +19,12 @@ if ($env:VITA_RUNTIME -eq 'Full') {
         "$root/artifacts/sdk/full/libcompression.a", "$root/artifacts/sdk/full/libz.a",
         '-Wl,--start-group', "$root/artifacts/sdk/full/libdotnetcrypto.a", "$root/artifacts/sdk/full/libssl.a",
         "$root/artifacts/sdk/full/libcrypto.a", '-lpthread','-Wl,--end-group', '-Wl,--wrap=__emutls_get_address','-lstdc++','-lm')
+    if ($env:VITA_NATIVE_HEAP) {
+        if ($env:VITA_NATIVE_HEAP -cnotmatch '^[1-9][0-9]{0,2}$' -or [int]$env:VITA_NATIVE_HEAP -gt 256) {
+            throw 'VitaNativeHeapMiB must be 1 to 256 or empty for the VitaSDK default'
+        }
+        $extra += "-DVITA_NATIVE_HEAP_MIB=$env:VITA_NATIVE_HEAP"
+    }
     if ($env:VITA_INVARIANT -eq 'false') {
         # libstdc++ uses weak pthread references. Pull in the implementations
         # for std::call_once, locks and condition variables before section GC.
