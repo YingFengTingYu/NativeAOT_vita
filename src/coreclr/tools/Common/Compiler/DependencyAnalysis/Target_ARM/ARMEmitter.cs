@@ -9,10 +9,12 @@ namespace ILCompiler.DependencyAnalysis.ARM
     {
         public ARMEmitter(NodeFactory factory, bool relocsOnly)
         {
+            _useAbsoluteAddresses = factory.Target.OperatingSystem == Internal.TypeSystem.TargetOS.Vita;
             Builder = new ObjectDataBuilder(factory, relocsOnly);
             TargetRegister = new TargetRegisterMap(factory.Target.OperatingSystem);
         }
 
+        private readonly bool _useAbsoluteAddresses;
         public ObjectDataBuilder Builder;
         public TargetRegisterMap TargetRegister;
 
@@ -196,11 +198,17 @@ namespace ILCompiler.DependencyAnalysis.ARM
         public void EmitMOV(Register destination, ISymbolNode symbol)
         {
             Debug.Assert(destination >= Register.R0 && (destination <= Register.R12 || destination == TargetRegister.LR));
-            Builder.EmitReloc(symbol, RelocType.IMAGE_REL_BASED_THUMB_MOV32_PCREL); // 12-byte offset is part of the relocation
+            // Keep compiler-generated stubs consistent with RyuJIT's Vita code.
+            Builder.EmitReloc(symbol, _useAbsoluteAddresses
+                ? RelocType.IMAGE_REL_BASED_THUMB_MOV32
+                : RelocType.IMAGE_REL_BASED_THUMB_MOV32_PCREL);
             Builder.EmitShort(unchecked((short)0xf240));
             Builder.EmitShort((short)((byte)destination << 8));
             Builder.EmitShort(unchecked((short)0xf2c0));
             Builder.EmitShort((short)((byte)destination << 8));
+            if (_useAbsoluteAddresses)
+                return;
+
             if (destination <= Register.R7)
             {
                 Builder.EmitShort(unchecked((short)(0x4478u + (byte)destination)));
