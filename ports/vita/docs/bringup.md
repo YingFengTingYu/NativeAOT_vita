@@ -66,3 +66,7 @@ python tests/hello.py
 运行 `./eng/bindings.ps1 -Check`，预处理 VitaSDK 头文件并在相应 stub 库中核对函数名，使用 Vita GCC 静态断言核对枚举宽度、结构大小和关键偏移。首轮检查发现 sceIoOpen 由 SceLibKernel 导出，读、写、关闭由 SceIofilemgr 导出，已按实测修正。运行 `./eng/bindings.ps1` 重新生成代码，`./eng/corelib.ps1` 更新开发用程序集。
 
 `./tests/bindings.ps1` 通过。测试自动生成独立托管导出，强制 ILC 编译全部 21 个直接调用，检查未解析导入及链接后符号，再转成 SELF。设置上述 PYTHONPATH 后运行 `python tests/layout.py`，Cortex-A9 上 5 个托管结构的大小与关键偏移通过。Hello 改用生成的显示与手柄接口后，tests/hello.py 再次通过。尚未在设备上验证触控、音频、文件或 GXM 功能。
+
+## SCE 重定位验证
+
+最终使用 workload 发布的 Hello，tests/hello.py 先在原始地址运行，再按 VitaSDK sce-elf.h 的完整 RELA 记录把两个段分别装到 0x82000000 和 0x84000000，验证跨段 Thumb MOVW/MOVT 修正。两次从包内 SELF 执行到 START 退出得到逐字节相同的帧缓冲。三个故障分支也在重定位后通过。此测试仅覆盖本构建出现的重定位类型和未压缩 SELF，未执行系统加载器。
