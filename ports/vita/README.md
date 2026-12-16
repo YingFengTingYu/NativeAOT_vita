@@ -59,7 +59,7 @@ dotnet publish ./samples/Heap -c Release -o ./artifacts/publish
 
 - 编译器使用 `--targetos vita --targetarch arm`。默认使用完整 CoreLib 与 4 MiB GC 段。`VitaGcSegmentMiB` 和 `VitaGcHeapHardLimitMiB` 分别控制段大小和堆上限，后者默认 0 即未指定。完整库的验证范围见 [清单](docs/parity.md)。设置 `VitaRuntime=Bootstrap` 可以回归开发用 [Vita.CoreLib](src/CoreLib)，它走单线程无分配路径，支持基本数值、栈上的值类型、字符串字面量和静态调用。Bootstrap 的实验 GC 路径增加了局部对象、引用字段、字节数组和显式回收，尚未支持托管静态根、终结器、多线程、异常展开、反射或完整基类库。越界和分配失败会终止进程。当前没有使用 Linux ARM runtime pack。
 - [Vita.Native](src/CoreLib/Native.g.cs) 按 [21 个白名单接口](bindings/api.tsv) 生成，覆盖显示、按键、触控、音频输出、文件 I/O、GXM 初始化与同步。原始接口保留指针和返回码，调用者负责缓冲区寿命和错误处理。文件路径传入以零结尾的字节串。GXM 回调仅能指向原生代码。扩展列表后运行 `./eng/bindings.ps1` 和 `./eng/corelib.ps1`。
-- 现有验证涵盖生成 VPK、ARM 指令执行和模拟系统导入。Vita3K、真机安装与显示、其他设备接口和 `dotnet run` 部署均待验证。下一步先检查系统加载器、启动日志和帧缓冲，再扩展运行时和 API。
+- 可选运行 `./eng/vita3k.ps1` 安装独立的 Vita3K，再用 `dotnet run --project samples/Hello` 安装启动。已通过[模拟器中的整帧验证](docs/vita3k.md)，真机仍待验证。
 
 ## 验证
 

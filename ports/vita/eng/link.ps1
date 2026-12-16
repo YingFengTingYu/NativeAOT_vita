@@ -18,6 +18,11 @@ if ($env:VITA_RUNTIME -eq 'Full') {
     if (!(Test-Path $startup)) { & "$PSScriptRoot/gc-runtime.ps1" }
     $extra = @('-lstdc++','-lm')
 }
+if ($env:VITA_VERIFY_NONCE) {
+    if ($env:VITA_VERIFY_NONCE -cnotmatch '^[0-9a-f]{32}$') { throw 'Invalid run token' }
+    $extra += @("$root/src/native/verify.c", ('-DVITA_NONCE="' + $env:VITA_VERIFY_NONCE + '"'),
+        '-Wl,--wrap=__managed__Main,--wrap=sceDisplaySetFrameBuf')
+}
 arm-vita-eabi-gcc @cpu -Wall -Werror -O2 -ffunction-sections -fdata-sections `
     "$root/src/native/framebuffer.c" "$root/src/native/divide.c" "$base.o" $startup `
     '-Wl,-q,-z,nocopyreloc,--gc-sections,-z,noexecstack' @extra @libs -o "$base.elf"

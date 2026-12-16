@@ -1,0 +1,18 @@
+# Vita3K 启动与验证
+
+在已完成 setup 的 Windows x64 环境从 ports/vita 运行。安装脚本只在需要模拟器时执行一次。使用 [Vita3K 官方 continuous Windows 归档](https://github.com/Vita3K/Vita3K/releases/tag/continuous)，下载时从同一发布页获取并核对 SHA-256。该版本随时间变化，可传入本地存档和固定哈希复现。不要把个人存档放在测试目录，重复运行会重新安装同一 Title ID。
+
+```powershell
+./eng/vita3k.ps1
+. ./activate.ps1
+dotnet run --project samples/Hello -c Release -p:VitaVerify=52ce8745
+dotnet run --project samples/Hello -c Release
+```
+
+第二条 run 用 SDL 交互执行，等待应用退出。也可在项目目录直接运行 dotnet run。默认使用 .tools/vita3k/Vita3K.exe 和其旁边的 portable 目录，可用 -p:Vita3KPath=... 指定另一套专用便携安装。已有同目录模拟器在运行时会报错。CLI 以 VPK 路径为位置参数完成安装与启动。
+
+## 自动验收
+
+VitaVerify 接受 8 位十六进制帧校验值，或 exit 要求托管程序返回 0。验证专用 VPK 放在 obj 下，包含链接器包装的托管入口及显示导入，普通 publish 不加入这些包装。每次生成随机标识，在本轮日志查找客体侧入口和结果，同时比较安装目录 eboot.bin 与打包输入的 SHA-256。超时 60 秒后失败，只结束本次启动的进程。模拟器日志保存在 portable/vita3k.log。
+
+2026-12-16 用 Vita3K v0.2.1 4661-1cc3d4b1a 通过 Hello。Windows ZIP 的 SHA-256 为 ed74303d789199909cfaef778e85c0994dbe506415d15bfbd2eb62a666d91399。可用 ./eng/vita3k.ps1 -Archive <路径> -Sha256 <哈希> 在新目录安装。测试使用空白便携目录，无额外系统固件。模拟器记录 _sceKernelGetThreadInfo 为 STUB，但随后到达托管入口，sceDisplaySetFrameBuf 成功，按行对 960 × 544 个 32 位像素做 FNV-1a 式异或和乘法得到 52ce8745，与 tests/collector.py 从 ARM 模型读取的帧一致。这个检查覆盖客体提交的缓冲区，尚未验证窗口合成、真实按键和真机显示。

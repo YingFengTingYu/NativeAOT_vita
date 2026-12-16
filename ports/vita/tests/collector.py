@@ -2,7 +2,7 @@
 from collections import Counter, deque
 from unicorn import UC_HOOK_CODE
 import sys
-from struct import pack, unpack
+from struct import pack, unpack, iter_unpack
 from arm import Arm, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_ARM_REG_R0, UC_ARM_REG_R1
 from unicorn import UC_HOOK_MEM_INVALID
 
@@ -210,7 +210,11 @@ try:
                     offset = ((64 + y * 4) * 960 + 48 + x * 4) * 4
                     color = 0xffbfe764 if x in (0, 4) or y == 3 else 0xff2c1a0e
                     assert cpu.mem_read(framebuffer + offset, 16) == pack('<I', color) * 4
-            print('PASS full CoreLib Hello, display, START')
+            digest = 2166136261
+            for pixel, in iter_unpack('<I', cpu.mem_read(framebuffer, 960 * 544 * 4)):
+                digest = ((digest ^ pixel) * 16777619) & 0xffffffff
+            assert digest == 0x52ce8745, hex(digest)
+            print(f'PASS full CoreLib Hello, display, START, frame {digest:08x}')
         else:
             assert calls['Heap_Heap__Main'] == 1
             assert calls['RhCollect'] >= 1 and calls['RhpNewArrayFast'] >= 128
