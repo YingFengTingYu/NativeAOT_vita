@@ -57,3 +57,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 ## NuGet 引用与实现分离
 
 2026-12-16 23:34:53 再次运行 ./tests/references.ps1 -Emulator。现在 Rules 包同时提供 ref/net11.0 和 lib/net11.0，脚本检查 ILC 得到 lib 实现。私有 CLI 复制系统已安装的 NETStandard.Library.Ref 2.1.0，实测 Bonus 使用 lib/netstandard2.1。若宿主没有这个可选引用包，离线夹具仍用 net11.0 构建 Bonus 并在日志中明确显示实际框架。Vita3K 执行完整依赖链并返回 0。
+
+## 每个应用的主目录
+
+首次创建 TLS 服务端上下文时遇到 PersistedFiles_NoHomeDirectory。SDK 自动将经验证的 VitaTitleId 编入应用。Vita 没有 Unix 账户数据库，本地用户的主目录映射为 /ux0:/data/<VitaTitleId>，供用户数据和证书存储使用。相同 ID 共享路径，这个约定没有提供权限隔离。GetFolderPath 的目录存在性检查经新接入的 newlib access 处理。应用可以用 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.Create) 获取并创建目录。
+
+./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime 后重新运行 Files。2026-12-16 23:36:32 Vita3K NAOT00015 核对目录为 /ux0:/data/NAOT00015，并在其中完成文件往返与清理，返回 0。

@@ -12,7 +12,10 @@ $startup = "$root/src/native/startup.c"
 $extra = @()
 if ($env:VITA_RUNTIME -eq 'Full') {
     $startup = "$root/artifacts/sdk/full/vita-full.a"
-    $extra = @("$root/artifacts/sdk/full/sdk.o", "$root/artifacts/sdk/full/sdk-imports.a",
+    $titleId = $env:VITA_TITLE_ID ?? 'NAOT00001'
+    if ($titleId -cnotmatch '^[A-Z]{4}[0-9]{5}$') { throw 'Invalid Vita title ID' }
+    $extra = @("$root/src/native/profile.c", ('-DVITA_TITLE_ID="' + $titleId + '"'),
+        "$root/artifacts/sdk/full/sdk.o", "$root/artifacts/sdk/full/sdk-imports.a",
         "$root/artifacts/sdk/full/libcompression.a", "$root/artifacts/sdk/full/libz.a",
         '-Wl,--start-group', "$root/artifacts/sdk/full/libdotnetcrypto.a", "$root/artifacts/sdk/full/libssl.a",
         "$root/artifacts/sdk/full/libcrypto.a", '-lpthread','-Wl,--end-group', '-Wl,--wrap=__emutls_get_address','-lstdc++','-lm')

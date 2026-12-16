@@ -17,7 +17,7 @@ foreach ($file in 'activate.ps1','install.ps1','global.json','NuGet.Config','REA
     'workload/Publish.targets','workload/WorkloadManifest.json','workload/WorkloadManifest.targets',
     'bindings/api.tsv','bindings/sdk.tsv','bindings/macros.tsv','artifacts/sdk/Vita.CoreLib.dll',
     'artifacts/sdk/vita-gc.a','src/native/divide.c','src/native/framebuffer.c','src/native/startup.c',
-    'src/native/verify.c','.tools/vitasdk.tar.bz2') {
+    'src/native/verify.c','src/native/profile.c','.tools/vitasdk.tar.bz2') {
     Copy-VitaBundleFile $file
 }
 foreach ($name in 'Vita.dll','System.Private.CoreLib.dll','System.Private.TypeLoader.dll','System.Private.Reflection.Execution.dll',

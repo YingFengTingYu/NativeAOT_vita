@@ -38,6 +38,13 @@ char* SystemNative_GetCwd(char* buffer, int32_t length)
     return strcpy(buffer, "/");
 }
 
+int32_t SystemNative_Access(const char* path, int32_t mode)
+{
+    char local[VitaPathSize];
+    const char* p = NativePath(path, local);
+    return p ? access(p, mode) : -1;
+}
+
 intptr_t SystemNative_Open(const char* path, int32_t flags, int32_t mode)
 {
     int f;
@@ -244,9 +251,20 @@ int32_t SystemNative_GetGroups(int32_t count, uint32_t* groups)
 }
 int32_t SystemNative_GetPwUidR(uint32_t uid, Passwd* pwd, char* buf, int32_t len)
 {
-    if (!pwd || len < 0) return EINVAL;
+    // Vita has no Unix account database. Map the sole local user to the
+    // title's writable directory, following the getpwuid_r buffer contract.
+    extern const char VitaUserProfile[];
+    static const char user[] = "vita";
+    if (!pwd || !buf || len < 0) return EINVAL;
     *pwd = (Passwd){0};
-    return -1;
+    if (uid != SystemNative_GetEUid()) return -1;
+    size_t homeSize = strlen(VitaUserProfile) + 1;
+    if ((size_t)len < sizeof(user) + homeSize) return ERANGE;
+    pwd->Name = memcpy(buf, user, sizeof(user));
+    pwd->HomeDirectory = memcpy(buf + sizeof(user), VitaUserProfile, homeSize);
+    pwd->UserId = uid;
+    pwd->GroupId = SystemNative_GetEGid();
+    return 0;
 }
 
 // Console streams are redirected to the Vita debug channel. There is no
