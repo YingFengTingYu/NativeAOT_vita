@@ -25,6 +25,7 @@ namespace System
     public struct Double { private double value; }
     public unsafe struct IntPtr { private void* value; }
     public unsafe struct UIntPtr { private void* value; }
+    internal sealed class RuntimeType { private IntPtr _methodTable; }
     public struct RuntimeTypeHandle { private IntPtr value; }
     public struct RuntimeMethodHandle { private IntPtr value; }
     public struct RuntimeFieldHandle { private IntPtr value; }

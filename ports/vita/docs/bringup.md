@@ -20,3 +20,15 @@ $bin = '.tools/vitasdk/bin'
 `./tests/divide.ps1` 通过。两个不透明输入使有符号和无符号 32 位除数无法常量折叠。ILC 首次要求 System.Math.DivInt32/DivUInt32，经 VitaSDK C 助手链接到 libgcc 的 __aeabi_idiv/__aeabi_uidiv，在原始托管对象、C 对象和部分链接结果中均未找到 SDIV/UDIV。测试里的 input 只用于保留变量，本步骤仅检查生成和链接，未执行。零除与有符号溢出触发 abort，无托管异常展开。ld 对 libgcc pr-support.o 缺少 .note.GNU-stack 有警告。
 
 eng/arm.ps1 仅接受固定 ILC 的原始 hard-float 属性序列，修正 Tag_File 长度、CPU 名称、v7-A、Thumb-2、VFPv3、NEONv1，并对比 readelf 输出。该步骤只改 ELF 元数据和 thunk 对齐，不改指令。使用不同 ILC 时应重新核对。
+
+## 链接最小复现
+
+在与 libnx 相同的上游基线 81b3306e17ccc2f3f29c7ffa492fa03a46fca299 上，从 ports/vita 运行以下步骤。原型编译器阶段的记录保留用于对照。
+
+```powershell
+./eng/compile.ps1
+./eng/link.ps1
+.tools/vitasdk/bin/arm-vita-eabi-readelf.exe -rW artifacts/probe/Hello.elf
+```
+
+Hello 的 C# 代码负责绘制、提交帧缓冲、等待垂直同步和检测 START。VitaSDK 入口负责分配 2 MiB CDRAM、调用 __managed__Main 和核对单线程正反转换。C# 入口链接成功。按 vita.toolchain.cmake 保留 -Wl,-q 后，原版 11.0.1 ILC 在 vita-elf-create 报 Invalid relocation type 49，指向 R_ARM_THM_MOVW_PREL_NC/MOVT_PREL。省略 -q 会丢掉装载时所需的重定位，不能算通过。
