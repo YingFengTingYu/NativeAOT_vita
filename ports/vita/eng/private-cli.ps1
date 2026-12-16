@@ -11,7 +11,9 @@ foreach ($file in 'dotnet.exe','LICENSE.txt','ThirdPartyNotices.txt') {
 }
 # The system SDK and its installed workloads are read-only inputs.
 foreach ($dir in 'host/fxr/11.0.1','sdk/11.0.101','shared/Microsoft.NETCore.App/11.0.1',
-    'templates/11.0.1','packs/Microsoft.NETCore.App.Ref/11.0.1','packs/Microsoft.NETCore.App.Host.win-x64/11.0.1') {
+    'templates/11.0.1','packs/NETStandard.Library.Ref/2.1.0','packs/Microsoft.NETCore.App.Ref/11.0.1','packs/Microsoft.NETCore.App.Host.win-x64/11.0.1') {
+    # Some standalone .NET 11 installations omit the .NET Standard targeting pack.
+    if ($dir -like 'packs/NETStandard.Library.Ref/*' -and !(Test-Path "$src/$dir")) { continue }
     New-Item -ItemType Directory -Force "$cli/$dir" | Out-Null
     # Leave matching files in place even when a Roslyn build server has them open.
     $PSNativeCommandUseErrorActionPreference = $false

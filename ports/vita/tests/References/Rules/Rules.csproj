@@ -6,5 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Bonus/Bonus.csproj" />
+    <None Include="obj/$(Configuration)/$(TargetFramework)/ref/Rules.dll"
+          Pack="true" PackagePath="ref/$(TargetFramework)/" />
   </ItemGroup>
 </Project>

@@ -53,3 +53,7 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 ./eng/crypto.ps1 从 VitaSDK 的 packages-snapshot-20261216.93.1 取 openssl-1.1.1-1.1.1.r24282.g0a851f7-2，按官方包数据库的 SHA-256 校验后，用 VitaSDK 编译同一 runtime 提交中的 OpenSSL PAL，静态链接。许可证随包提供，见 [OpenSSL 和 SSLeay 声明](OpenSSL-LICENSE.txt)。This product includes software developed by the OpenSSL Project for use in the OpenSSL Toolkit (http://www.openssl.org/). This product includes cryptographic software written by Eric Young (eay@cryptsoft.com). This product includes software written by Tim Hudson (tjh@cryptsoft.com).
 
 执行 dotnet run --project samples/Crypto -c Release -p:VitaVerify=exit。2026-12-16 23:29:12 Vita3K NAOT00020 验证 abc 的 SHA-256 已知答案、P-256 ECDSA 签名验签、带 IP 地址扩展的 X.509 自签名证书，返回 0。VitaSDK 当前这份 OpenSSL 1.1.1 仅用于兼容性实验和本地测试。未提供系统根证书集合，不应将此组合用于生产或不受信任的网络。
+
+## NuGet 引用与实现分离
+
+2026-12-16 23:34:53 再次运行 ./tests/references.ps1 -Emulator。现在 Rules 包同时提供 ref/net11.0 和 lib/net11.0，脚本检查 ILC 得到 lib 实现。私有 CLI 复制系统已安装的 NETStandard.Library.Ref 2.1.0，实测 Bonus 使用 lib/netstandard2.1。若宿主没有这个可选引用包，离线夹具仍用 net11.0 构建 Bonus 并在日志中明确显示实际框架。Vita3K 执行完整依赖链并返回 0。

@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
+    <TargetFramework Condition="Exists('$(MSBuildSDKsPath)/../../../packs/NETStandard.Library.Ref/2.1.0')">netstandard2.1</TargetFramework>
     <PackageId>Vita.Tests.Bonus</PackageId>
     <Version>1.0.0</Version>
   </PropertyGroup>

@@ -21,6 +21,7 @@ try {
     foreach ($name in 'Bonus','Rules') {
         dotnet pack $name -c Release -o $feed -p:DisableTransitiveFrameworkReferenceDownloads=true
     }
+    $tfm = if (Test-Path "$SdkRoot/.tools/dotnet/packs/NETStandard.Library.Ref/2.1.0") { 'netstandard2.1' } else { 'net11.0' }
     dotnet restore App --source $feed
     dotnet publish App -c Release --no-restore
     $base = 'App/obj/Release/net11.0-vita/vita'
@@ -28,6 +29,9 @@ try {
     foreach ($name in 'Bonus','Rules','Game') {
         if (!($paths | Where-Object { [IO.Path]::GetFileName($_) -eq "$name.dll" })) { throw "Missing $name.dll" }
     }
+    if (!($paths.Replace('\','/') -like '*/lib/net11.0/Rules.dll') -or
+        !($paths.Replace('\','/') -like "*/lib/$tfm/Bonus.dll")) { throw "Unexpected package runtime assets $paths" }
+    Write-Host "PASS package implementations net11.0 and $tfm"
     if ($Emulator) {
         dotnet run --project App -c Release --no-restore -p:VitaVerify=exit
     }
