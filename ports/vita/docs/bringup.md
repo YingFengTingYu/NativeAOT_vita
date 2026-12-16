@@ -44,3 +44,13 @@ Hello 的 C# 代码负责绘制、提交帧缓冲、等待垂直同步和检测 
 ## 首个 VPK
 
 在上述链接之后运行 `./eng/pack.ps1`，用 `tar.exe -tf artifacts/publish/Hello.vpk` 核对 6 个条目。包含 eboot.bin、sce_sys/param.sfo、128×128 图标、LiveArea 的背景、启动图和 template.xml。Title ID 默认为 NAOT00001。只确认打包，不据此宣称设备可启动。
+
+## Cortex-A9 执行测试
+
+```powershell
+python -m pip install --only-binary=:all: --target .tools/python unicorn==2.1.4 pyelftools==0.32
+$env:PYTHONPATH = "$pwd/.tools/python"
+python tests/hello.py
+```
+
+2026-12-16，Python 3.15.2，以上测试通过。检查 VPK CRC、SFO 字段、PNG 尺寸和 SELF 段表，核对 __managedcode 与同次编译 ELF 字节一致。Unicorn 使用 Cortex-A9，在链接地址映射 VPK 中的 SELF 段，从 VitaSDK 的 C main 执行到 __managed__Main 和 Program.Main，C# 写出的 960×544 图像保存在 artifacts/probe/frame.png。测试双帧输入（无键、START）和内存分配失败、显示失败、手柄读取失败。只替代系统导入，未运行固件、模块启动、系统重定位或 Vita3K。不能用此结果推断已在设备上安装成功。
