@@ -4,6 +4,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <poll.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/clib.h>
 #include <psp2/kernel/rng.h>
@@ -37,22 +38,22 @@ static const char* NativePath(const char* path, char* local)
     return local;
 }
 
-static unsigned char s_cwdLock;
+static unsigned char s_ioLock;
 static char s_cwd[VitaPathSize] = "/";
 
-static void LockCwd(void)
+static void LockIoState(void)
 {
-    while (__atomic_test_and_set(&s_cwdLock, __ATOMIC_ACQUIRE))
+    while (__atomic_test_and_set(&s_ioLock, __ATOMIC_ACQUIRE))
         sceKernelDelayThread(1);
 }
 
 char* SystemNative_GetCwd(char* buffer, int32_t length)
 {
-    LockCwd();
+    LockIoState();
     size_t count = strlen(s_cwd) + 1;
     bool fits = length > 0 && count <= (size_t)length;
     if (fits) memcpy(buffer, s_cwd, count);
-    __atomic_clear(&s_cwdLock, __ATOMIC_RELEASE);
+    __atomic_clear(&s_ioLock, __ATOMIC_RELEASE);
     if (!fits) { errno = ERANGE; return NULL; }
     return buffer;
 }
@@ -66,9 +67,9 @@ int32_t SystemNative_ChDir(const char* path)
     FileStatus info;
     if (SystemNative_Stat(path, &info)) return -1;
     if (!S_ISDIR(info.Mode)) { errno = ENOTDIR; return -1; }
-    LockCwd();
+    LockIoState();
     strcpy(s_cwd, path);
-    __atomic_clear(&s_cwdLock, __ATOMIC_RELEASE);
+    __atomic_clear(&s_ioLock, __ATOMIC_RELEASE);
     return 0;
 }
 
@@ -208,8 +209,46 @@ int32_t SystemNative_LStat(const char* path, FileStatus* output)
     return SystemNative_Stat(path, output);
 }
 
+// newlib fstat fails for Vita message pipes. Track only descriptors that
+// were actually created by pipe() or duplicated from one of those endpoints.
+typedef struct PipeEnd
+{
+    int fd;
+    struct PipeEnd* next;
+} PipeEnd;
+static PipeEnd* s_pipeEnds;
+
+static bool TrackPipe(int fd)
+{
+    PipeEnd* end = malloc(sizeof(*end));
+    if (!end) return false;
+    LockIoState();
+    *end = (PipeEnd){fd, s_pipeEnds};
+    s_pipeEnds = end;
+    __atomic_clear(&s_ioLock, __ATOMIC_RELEASE);
+    return true;
+}
+
+static bool IsPipe(int fd, bool remove)
+{
+    LockIoState();
+    PipeEnd** slot = &s_pipeEnds;
+    while (*slot && (*slot)->fd != fd) slot = &(*slot)->next;
+    PipeEnd* found = *slot;
+    bool present = found != NULL;
+    if (remove && present) *slot = found->next;
+    __atomic_clear(&s_ioLock, __ATOMIC_RELEASE);
+    if (remove) free(found);
+    return present;
+}
+
 int32_t SystemNative_FStat(intptr_t fd, FileStatus* output)
 {
+    if (IsPipe(fd, false))
+    {
+        *output = (FileStatus){ .Mode = S_IFIFO | 0600 };
+        return 0;
+    }
     struct stat s;
     if (fstat(fd, &s) < 0) return -1;
     ConvertStat(&s, output);
@@ -248,9 +287,76 @@ int32_t SystemNative_CopyFile(intptr_t source, intptr_t destination, int64_t siz
     return 0;
 }
 
+intptr_t SystemNative_Dup(intptr_t fd)
+{
+    int copy = dup(fd);
+    if (copy >= 0 && IsPipe(fd, false) && !TrackPipe(copy))
+    {
+        close(copy);
+        errno = ENOMEM;
+        return -1;
+    }
+    return copy;
+}
+
+int32_t SystemNative_Pipe(int32_t ends[2], int32_t flags)
+{
+    if (flags & ~(PAL_O_CLOEXEC | PAL_O_NONBLOCK_READ | PAL_O_NONBLOCK_WRITE))
+    {
+        errno = EINVAL;
+        return -1;
+    }
+    // Vita applications cannot exec a child. Neither endpoint can be inherited.
+    int fds[2];
+    if (pipe(fds) < 0) return -1;
+    for (int i = 0; i < 2; ++i)
+    {
+        if (flags & (i ? PAL_O_NONBLOCK_WRITE : PAL_O_NONBLOCK_READ))
+        {
+            int mode = fcntl(fds[i], F_GETFL, 0);
+            if (mode < 0 || fcntl(fds[i], F_SETFL, mode | O_NONBLOCK) < 0)
+            {
+                int error = errno;
+                close(fds[0]);
+                close(fds[1]);
+                errno = error;
+                return -1;
+            }
+        }
+        ends[i] = fds[i];
+    }
+    if (!TrackPipe(fds[0]) || !TrackPipe(fds[1]))
+    {
+        IsPipe(fds[0], true);
+        close(fds[0]);
+        close(fds[1]);
+        errno = ENOMEM;
+        return -1;
+    }
+    return 0;
+}
+
+int32_t SystemNative_IsAtomicNonInheritablePipeCreationSupported(void) { return 0; }
+int32_t SystemNative_FcntlCanGetSetPipeSz(void) { return 0; }
+int32_t SystemNative_FcntlGetPipeSz(intptr_t fd) { errno = ENOTSUP; return -1; }
+int32_t SystemNative_FcntlSetPipeSz(intptr_t fd, int32_t bytes) { errno = ENOTSUP; return -1; }
+
+int32_t SystemNative_StdinReady(void)
+{
+    struct pollfd item = {.fd = STDIN_FILENO, .events = POLLIN};
+    return poll(&item, 1, 0) > 0 && (item.revents & POLLIN) != 0;
+}
+
+void SystemNative_SysLog(SysLogPriority priority, const char* message, const char* arg)
+{
+    const char* text = arg ? arg : message;
+    if (text) sceClibPrintf("%s", text);
+}
+
 void VitaRemoveDescriptor(int fd);
 int32_t SystemNative_Close(intptr_t fd)
 {
+    IsPipe(fd, true);
     VitaRemoveDescriptor(fd);
     return close(fd);
 }
