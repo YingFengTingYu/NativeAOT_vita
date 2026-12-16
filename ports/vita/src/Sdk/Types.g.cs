@@ -1727,18 +1727,21 @@ public unsafe struct SceErrorSequenceInfo
 [StructLayout(LayoutKind.Explicit, Size = 128, Pack = 8)]
 public unsafe struct SceFiber
 {
+    [FieldOffset(0)] private ulong _alignment;
     [FieldOffset(0)] public VitaBuffer0 @reserved;
 }
 
 [StructLayout(LayoutKind.Explicit, Size = 128, Pack = 8)]
 public unsafe struct SceFiberOptParam
 {
+    [FieldOffset(0)] private ulong _alignment;
     [FieldOffset(0)] public VitaBuffer0 @reserved;
 }
 
 [StructLayout(LayoutKind.Explicit, Size = 368, Pack = 8)]
 public unsafe struct SceFiberInfo
 {
+    [FieldOffset(0)] private ulong _alignment;
     [FieldOffset(0)] public delegate* unmanaged<uint, uint, void> @entry;
     [FieldOffset(4)] public uint @argOnInitialize;
     [FieldOffset(8)] public void* @addrContext;
