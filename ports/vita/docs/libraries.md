@@ -85,3 +85,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 2026-12-16 运行 ./eng/setup.ps1、./eng/bundle.ps1，再按[独立安装验证](bundle.md)运行附带模拟器参数的 ./tests/bundle.ps1。全新的 CLI 和缓存通过 14 个 Vita3K 测试。tests/references.ps1 同时核对 project.assets.json 的 ref 和 lib 条目及 ILC 清单。样例参数 37 和 293 分别得到 42 和 298，覆盖多字节转换。使用本机 WindEngine 包的附加测试另在源码 SDK 通过。原有 9 个 Vita3K 应用、资源、2,310 个导入和 4,542 项 ABI 断言通过。当前 FullHeap 在两个装载地址各运行 132 次数组分配辅助调用。
 
 保留三种警告供定位。测试夹具 Rules 同时打包编译引用和实现，NuGet 对自动生成的 nuspec 缺少显式 references 组发出 NU5131。实际使用的两个文件和两种资产选择都有断言。XML 依赖经 TypeDescriptor 触及 COM 类型描述器，ILC 发出 IL2026，当前只覆盖样例中的 XML 路径。链接仍有 CLR 内部和 VitaSDK 枚举宽度不同的警告。尚未穷举标准库或 NuGet 包，未提供通用动态代码、桌面原生依赖、IPv6、互联网 TLS 信任配置或完整引擎后端。
+
+## 存档替换和文件身份
+
+2026-12-17。旧版在 File.Move(temp, slot, true) 处缺少 SystemNative_CopyFile 和 SystemNative_Link。复制循环支持短写和 EINTR，遇到提前 EOF 会报告错误。Vita 文件系统没有硬链接，Link 返回 EOPNOTSUPP 使 Unix CoreLib 使用受支持的独占创建加复制。第一次复验发现不同文件的 stat 设备号和 inode 会相同，File.Move 在未允许覆盖时也覆盖了目标，测试返回 3。Vita 专用分支改用规范化的设备路径并按大小写不敏感的文件名判断。新逻辑同时识别 ux0:folder 和 ux0:/folder，限制 .. 跳过设备根。没有给 Vita 赋予硬链接语义。
+
+在 ports/vita 运行 ./eng/full-corelib.ps1、./eng/sdk-libs.ps1、./eng/system-native.ps1、./eng/full-runtime.ps1 -ReuseRuntime，点载 . ./activate.ps1 后执行 dotnet run --project samples/Saves -c Release -p:VitaVerify=exit。00:06:15 Vita3K NAOT00022 校验 32,779 字节异步写入与复制结果、独占创建、移动冲突、覆盖移动和 File.Replace 旧数据备份，通过并返回 0。只验证正常运行时的结果，未验证断电原子性。

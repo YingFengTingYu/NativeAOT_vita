@@ -103,6 +103,38 @@ int32_t SystemNative_FStat(intptr_t fd, FileStatus* output)
     return 0;
 }
 
+// Vita storage has no hard links. FileSystem.LinkOrCopyFile explicitly
+// handles EOPNOTSUPP by copying into a newly created destination.
+int32_t SystemNative_Link(const char* source, const char* target)
+{
+    errno = EOPNOTSUPP;
+    return -1;
+}
+
+int32_t SystemNative_CopyFile(intptr_t source, intptr_t destination, int64_t size)
+{
+    if (size < 0) { errno = EINVAL; return -1; }
+    unsigned char bytes[4096];
+    while (size > 0)
+    {
+        ssize_t count;
+        do { count = read(source, bytes, size < sizeof(bytes) ? (size_t)size : sizeof(bytes)); }
+        while (count < 0 && errno == EINTR);
+        if (count < 0) return -1;
+        if (count == 0) { errno = EIO; return -1; }
+        for (ssize_t offset = 0; offset < count;)
+        {
+            ssize_t done = write(destination, bytes + offset, count - offset);
+            if (done < 0 && errno == EINTR) continue;
+            if (done < 0) return -1;
+            if (done == 0) { errno = EIO; return -1; }
+            offset += done;
+        }
+        size -= count;
+    }
+    return 0;
+}
+
 void VitaRemoveDescriptor(int fd);
 int32_t SystemNative_Close(intptr_t fd)
 {

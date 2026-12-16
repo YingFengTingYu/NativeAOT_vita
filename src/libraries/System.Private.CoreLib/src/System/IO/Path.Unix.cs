@@ -56,6 +56,21 @@ namespace System.IO
             Debug.Assert(!string.IsNullOrEmpty(path));
             Debug.Assert(!path.Contains('\0'));
 
+#if TARGET_VITA
+            // Both device:folder and device:/folder denote the device root.
+            int colon = path.IndexOf(':');
+            int start = path[0] == '/' ? 1 : 0;
+            if (colon > start && !path.AsSpan(start, colon - start).Contains('/'))
+            {
+                if (start == 0)
+                {
+                    path = "/" + path;
+                    colon++;
+                }
+                if (colon + 1 == path.Length || path[colon + 1] != '/')
+                    path = path.Insert(colon + 1, "/");
+            }
+#endif
             // Expand with current directory if necessary
             if (!IsPathRooted(path))
             {
@@ -63,7 +78,13 @@ namespace System.IO
             }
 
             // We would ideally use realpath to do this, but it resolves symlinks and requires that the file actually exist.
-            string collapsedString = PathInternal.RemoveRelativeSegments(path, PathInternal.GetRootLength(path));
+            int rootLength = PathInternal.GetRootLength(path);
+#if TARGET_VITA
+            int deviceEnd = path.IndexOf(":/", StringComparison.Ordinal);
+            if (deviceEnd > 1 && !path.AsSpan(1, deviceEnd - 1).Contains('/'))
+                rootLength = deviceEnd + 2;
+#endif
+            string collapsedString = PathInternal.RemoveRelativeSegments(path, rootLength);
 
             Debug.Assert(collapsedString.Length < path.Length || collapsedString.ToString() == path,
                 "Either we've removed characters, or the string should be unmodified from the input path.");
@@ -86,6 +107,13 @@ namespace System.IO
             // If it's not set, just return the default path.
             // If it is, return it, ensuring it ends with a slash.
             string? path = Environment.GetEnvironmentVariable(TempEnvVar);
+#if TARGET_VITA
+            if (string.IsNullOrEmpty(path))
+            {
+                string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.Create);
+                path = Directory.CreateDirectory(Combine(home, "tmp")).FullName;
+            }
+#endif
             return
                 string.IsNullOrEmpty(path) ? DefaultTempPath :
                 PathInternal.IsDirectorySeparator(path[path.Length - 1]) ? path :

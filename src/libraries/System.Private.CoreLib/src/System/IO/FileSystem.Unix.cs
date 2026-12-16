@@ -1,4 +1,4 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Collections.Generic;
@@ -16,6 +16,13 @@ namespace System.IO
         // See: https://man7.org/linux/man-pages/man7/path_resolution.7.html
         private const int MaxFollowedLinks = 40;
 
+#if TARGET_VITA
+        // VitaSDK stat does not supply unique inodes on the FAT mounts.
+        // GetFullPath canonicalizes the device separator before dispatch.
+        private static bool SameVitaPath(ReadOnlySpan<char> first, ReadOnlySpan<char> second) =>
+            first.Equals(second, StringComparison.OrdinalIgnoreCase);
+#endif
+
         // This gets filtered by umask.
         internal const UnixFileMode DefaultUnixCreateDirectoryMode =
             UnixFileMode.UserRead |
@@ -32,6 +39,10 @@ namespace System.IO
 
         public static void CopyFile(string sourceFullPath, string destFullPath, bool overwrite)
         {
+#if TARGET_VITA
+            if (SameVitaPath(sourceFullPath, destFullPath))
+                throw new IOException(SR.Format(SR.IO_FileExists_Name, destFullPath));
+#endif
             long fileLength;
             UnixFileMode filePermissions;
             using SafeFileHandle src = SafeFileHandle.OpenReadOnly(sourceFullPath, FileOptions.None, out fileLength, out filePermissions);
@@ -140,8 +151,12 @@ namespace System.IO
                     throw new UnauthorizedAccessException(SR.Format(SR.IO_NotAFile, destFullPath));
                 }
                 // Check source and destination are not the same.
+#if TARGET_VITA
+                if (SameVitaPath(sourceFullPath, destFullPath))
+#else
                 if (sourceStat.Dev == destStat.Dev &&
                     sourceStat.Ino == destStat.Ino)
+#endif
                   {
                       throw new IOException(SR.Format(SR.IO_CannotReplaceSameFile, sourceFullPath, destFullPath));
                   }
@@ -224,8 +239,12 @@ namespace System.IO
             Interop.Sys.FileStatus sourceStat, destStat;
             if (Interop.Sys.LStat(sourceFullPath, out sourceStat) == 0 && // source file exists
                 (Interop.Sys.LStat(destFullPath, out destStat) != 0 || // dest file does not exist
+#if TARGET_VITA
+                 SameVitaPath(sourceFullPath, destFullPath)) &&
+#else
                  (sourceStat.Dev == destStat.Dev && // source and dest are on the same device
                   sourceStat.Ino == destStat.Ino)) && // source and dest are the same file on that device
+#endif
                 Interop.Sys.Rename(sourceFullPath, destFullPath) == 0) // try the rename
             {
                 // Renamed successfully.
@@ -421,8 +440,12 @@ namespace System.IO
                     throw new DirectoryNotFoundException(SR.Format(SR.IO_PathNotFound_Path, sourceFullPath), sourceFullPath);
                 }
                 // Source and destination must not be the same file unless it is a case-sensitive rename.
+#if TARGET_VITA
+                else if (SameVitaPath(srcNoDirectorySeparator, destNoDirectorySeparator))
+#else
                 else if (sourceFileStatus.Dev == destFileStatus.Dev &&
                          sourceFileStatus.Ino == destFileStatus.Ino)
+#endif
                 {
                     // isCaseSensitiveRename is only true when the system is case-insensitive (like macOS).
                     // On a case-sensitive system (like Linux), there can stil be case-insensitive filesystems mounted.
