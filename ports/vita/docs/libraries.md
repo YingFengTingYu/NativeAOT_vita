@@ -27,3 +27,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 2026-12-16 最小的 File.ReadAllBytes("app0:sce_sys/param.sfo") 起初缺少 19 个 System.Native 入口。VitaSDK newlib 提供文件描述符、定位读写与目录接口，使用上游 pal_errno.c 做 errno 映射。System.IO 的逻辑根为 /，app0: 和 ux0: 可显式指定，未指定设备的路径从 app0: 开始。Unix 权限、链接、文件锁、预分配及交互终端能力有限。Console.Out 和 Console.Error 输出到调试日志。Guid.NewGuid 使用 Vita 内核随机数。
 
 运行 ./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime，激活后 dotnet run --project samples/Files -c Release -p:VitaVerify=exit。2026-12-16 23:09:41 的 Vita3K NAOT00015 日志包含 Vita standard output、Vita standard error、Vita files OK、managed-exit 0。验证读取 SFO、创建随机存档目录、写入、追加、读取、Seek、枚举、删除、缺失文件异常和清理。模拟器的 0x80010002 包含预期的缺失路径探测。
+
+## 本地第三方包
+
+在含有 WindEngine 0.1.0-dev.95 及其托管依赖的本地 NuGet 源上执行 dotnet run --project tests/WindPackage -c Release -p:VitaVerify=exit "-p:RestoreSources=$HOME/.nuget/packages"。使用其他本地源时替换最后的路径。源码 SDK 自带的 NuGet.Config 默认清空外部源，普通项目遵循项目所在目录的 NuGet.Config。
+
+起初 PNG 解码缺 SystemNative_Realloc，补上 newlib realloc 和 calloc。2026-12-16 23:12:23，Vita3K NAOT00017 返回 0，StbImageSharp 用 System.IO 从 app0: 读取并解码 128×128 PNG，WindEngine.Graphics.Drawing.Color 核对首像素。此测试不包含 WindEngine 渲染后端或完整游戏。未修改引擎仓库。

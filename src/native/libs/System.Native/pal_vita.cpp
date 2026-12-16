@@ -78,6 +78,8 @@ char* SystemNative_GetProcessPath()
 
 [[noreturn]] void SystemNative_Abort() { abort(); }
 void* SystemNative_Malloc(uintptr_t size) { return malloc(size); }
+void* SystemNative_Realloc(void* p, uintptr_t size) { return realloc(p, size); }
+void* SystemNative_Calloc(uintptr_t count, uintptr_t size) { return calloc(count, size); }
 void SystemNative_Free(void* p) { free(p); }
 void* SystemNative_AlignedAlloc(uintptr_t alignment, uintptr_t size)
 {

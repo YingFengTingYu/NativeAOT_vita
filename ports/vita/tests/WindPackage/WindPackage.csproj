@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-vita</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <VitaTitleId>NAOT00017</VitaTitleId>
+    <VitaTitle>NativeAOT WindPackage</VitaTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WindEngine" Version="0.1.0-dev.95" />
+    <VitaAsset Include="../../assets/icon0.png" PackagePath="data/icon.png" />
+  </ItemGroup>
+</Project>
