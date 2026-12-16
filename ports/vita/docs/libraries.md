@@ -47,3 +47,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 ## 压缩和 ZIP
 
 ./eng/compression.ps1 使用同一固定提交中的 zlib-ng、Brotli、Zstandard 和 .NET pal_zlib.c，经 VitaSDK ARMv7-A 工具链编译静态归档。ILC 直接绑定压缩导入，链接时按需提取成员，不依赖动态加载。运行 dotnet run --project samples/Compression -c Release -p:VitaVerify=exit。2026-12-16 23:23:27，Vita3K NAOT00019 用含中文的 70,009 字节数据验证 Deflate、GZip、Brotli、Zstandard 的压缩和解压结果逐字节相同。压缩后长度分别为 693、711、49、28。ZipArchive 创建、按路径读取和核对成员内容通过，进程返回 0。
+
+## 加密和证书
+
+./eng/crypto.ps1 从 VitaSDK 的 packages-snapshot-20261216.93.1 取 openssl-1.1.1-1.1.1.r24282.g0a851f7-2，按官方包数据库的 SHA-256 校验后，用 VitaSDK 编译同一 runtime 提交中的 OpenSSL PAL，静态链接。许可证随包提供，见 [OpenSSL 和 SSLeay 声明](OpenSSL-LICENSE.txt)。This product includes software developed by the OpenSSL Project for use in the OpenSSL Toolkit (http://www.openssl.org/). This product includes cryptographic software written by Eric Young (eay@cryptsoft.com). This product includes software written by Tim Hudson (tjh@cryptsoft.com).
+
+执行 dotnet run --project samples/Crypto -c Release -p:VitaVerify=exit。2026-12-16 23:29:12 Vita3K NAOT00020 验证 abc 的 SHA-256 已知答案、P-256 ECDSA 签名验签、带 IP 地址扩展的 X.509 自签名证书，返回 0。VitaSDK 当前这份 OpenSSL 1.1.1 仅用于兼容性实验和本地测试。未提供系统根证书集合，不应将此组合用于生产或不受信任的网络。

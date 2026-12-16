@@ -21,7 +21,8 @@ foreach ($file in 'activate.ps1','install.ps1','global.json','NuGet.Config','REA
     Copy-VitaBundleFile $file
 }
 foreach ($name in 'Vita.dll','System.Private.CoreLib.dll','System.Private.TypeLoader.dll','System.Private.Reflection.Execution.dll',
-    'vita-full.a','libcompression.a','libz.a','sdk-imports.a','sdk.o') {
+    'vita-full.a','libcompression.a','libz.a','libdotnetcrypto.a','libssl.a','libcrypto.a',
+    'sdk-imports.a','sdk.o') {
     Copy-VitaBundleFile "artifacts/sdk/full/$name"
 }
 $bcl = @(Get-ChildItem "$root/artifacts/sdk/full/bcl/*.dll")
