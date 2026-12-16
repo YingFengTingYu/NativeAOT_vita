@@ -42,3 +42,33 @@ dotnet publish ../Hello
 
 - NativeAOT_vita-11.0.1-dev.1-win-x64.zip（128893432 字节） 5EAAA97C321364AB727D21D4E323E342C789980A09686802CDB753992881C372
 - artifacts/publish/Hello.vpk 90347B257B67C279D192041F97A8F559E0D63829EA0D213020F4FDDE21C85CAB
+
+## 多线程 SDK 的本地复验记录
+
+2026-12-16 使用 63ec7e9d582 构建。以下命令从源码树的 ports/vita 在未激活的 PowerShell 执行。模拟器归档和 SHA-256 与上面的测试相同。
+
+```powershell
+./eng/setup.ps1
+./eng/bundle.ps1
+./tests/bundle.ps1 -EmulatorArchive .tools/vita3k/nightly.zip -EmulatorSha256 ed74303d789199909cfaef778e85c0994dbe506415d15bfbd2eb62a666d91399
+./tests/vita3k.ps1
+./tests/assets.ps1
+./tests/sdk-abi.ps1
+. ./activate.ps1
+foreach ($name in 'Threads','ConcurrentGC','ThreadStress') {
+    dotnet publish "./samples/$name" -c Release -o ./artifacts/publish
+    dotnet run --project "./samples/$name" -c Release
+}
+```
+
+普通发布路径还用私有 Vita3K 的 SDL 前端分别加载 artifacts/publish 中的三个 VPK。逐个比对 ZIP 中 eboot.bin 和 portable/fs/ux0/app 下对应文件的 SHA-256，检查日志没有 VITA_VERIFY 包装标记，三个程序均自行退出并报告 The app exited with code 0。22:53:08 的 Threads 记录 queue=1073741885、task=1073741897。22:53:10 的 ConcurrentGC 完成 12 轮回收，22:53:13 的 ThreadStress 验证 3,072 个数组、64 次内核线程退出及 256 个任务求和。详见[线程复验记录](threading.md)。
+
+源码的 9 个应用、资源打包检查、GCC 布局检查和 Vita3K 的 4,542 项 ABI 断言均通过。独立 ZIP 核对自带的 ARM32 交叉 JIT、完整运行时归档、ILC 脚本和三个示例均与本次构建一致。外部含空格目录、空包缓存下执行安装和两文件模板发布，独立模拟器返回 Hello 帧 52ce8745，Devices、HeapLimit、Threads、ConcurrentGC 和 ThreadStress 全部返回 0。普通 Hello.vpk 也已比对安装文件并启动，START 仍只在 CPU 模型验证。
+
+本次 ZIP 和普通发布包的 SHA-256 记录如下。ZIP 为 128,917,433 字节，独立校验文件与压缩包放在一起。
+
+- NativeAOT_vita-11.0.1-dev.1-win-x64.zip 1A9BCB65EBCAC8DD144F45696CCD0245A33643AB0B1A13E1D7A3F004DBAFDFF3
+- Threads.vpk 54795A3430FCA4817552C45AA60E8834DEE068F82E9F2B1EAA15B8F7CB3996C3
+- ConcurrentGC.vpk 727F30521C5547AC5230013E12FD17ACEE74C3567DFAEE893182414F6BCA865B
+- ThreadStress.vpk 6B4F12CA00BC6CE250BB5FBBB218C6A1194D4A848B6D8A3D731648AF119F8542
+- Hello.vpk D45E3D82783E5F14BD5B019B3D3E734656FAD3906F03DB3F43A203BD6BC33404
