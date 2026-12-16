@@ -1,5 +1,9 @@
 using System.Runtime.InteropServices;
 
+#if !VITA_FULL
+using SceDisplaySetBufSync = System.UInt32;
+#endif
+
 namespace Vita;
 
 public static unsafe class Display
@@ -54,6 +58,6 @@ public static unsafe class Display
         frame.Pitch = frame.Width = Width;
         frame.Height = Height;
         frame.Format = 0; // SCE_DISPLAY_PIXELFORMAT_A8B8G8R8
-        return Native.sceDisplaySetFrameBuf(&frame, 1);
+        return Native.sceDisplaySetFrameBuf(&frame, (SceDisplaySetBufSync)1);
     }
 }

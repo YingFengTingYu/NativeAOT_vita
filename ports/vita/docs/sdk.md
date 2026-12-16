@@ -17,3 +17,9 @@ python bindings/generate.py --check
 ### 导入表空间复现
 
 tests/sdk-link.ps1 将真实符号地址写入同一张表，防止链接器丢弃。去掉链接选项 --defsym=__sce_headroom=0x10000 时，全量 ELF 可链接但 Windows vita-elf-create 返回 0xc0000374。按清单顺序把表截到 2,306 个函数成功，2,307 个失败，两个半包和单独变量都成功。arm-vita-eabi-ld --verbose 显示当前 VitaSDK 的脚本在数据段对齐前支持 __sce_headroom。为 SCE 元数据增加 64 KiB 空间后，全量 ELF 的第二个 LOAD 从 0x81010000 移到 0x81020000，2,310 个 C 引用在同一 ELF 内完成 vita-elf-create 和 vita-make-fself。该程序只供链接检查。
+
+## 托管调用
+
+默认完整库的 Vita.Native 使用真实头文件名称、枚举、指针、非托管函数指针和内联数组。带指针的代码需要 unsafe。C 的 char * 以 byte* 传入，调用者须保持缓冲区有效并处理 NUL 终止。opaque 类型仅供指针引用。Display 和 Controller 两个托管助手共享的字段保留原有名称。Bootstrap 仍只支持 bindings/api.tsv 的 21 个入口。
+
+从系统 SDK 执行 ./eng/sdk-libs.ps1，再执行 ./tests/sdk-imports.ps1。SceLibc 归档原本会抢先解析 GCC 的异常展开符号，导致 __aeabi_unwind_cpp_pr0 与 _Unwind_Resume 重复定义。如今只取头文件实际使用的 strncat 和 strncpy_s 两个成员。2026-12-16 测试用 C# 编译全部签名，发布 VPK 后逐项核对，ILC 对象中 2,310 个未定义入口与 ELF 的 2,310 个已定义入口全部命中。最初用常量选择器产生的 VPK 一个导入也未保留，已改为按运行参数分支，并强制检查两阶段符号。全量调用探针只用来检查链接，请勿部署。实际运行的 Hello 在换用新绑定后仍得到 52ce8745。
