@@ -112,3 +112,7 @@ VitaEnableGC 当前是实验选项。仅测试单线程、局部变量持有的�
 ## 恢复 CoreLib 导出和初始化
 
 2026-12-16 对照上游 Microsoft.NETCore.Native.targets，补入 --generateunmanagedentrypoints:System.Private.CoreLib,HIDDEN、--initassembly:System.Private.CoreLib 和 --noinlinetls。禁用当前平台没有提供的 EventSource 和调试功能，按体积优化。运行 ./eng/full-corelib.ps1 -SkipBuild 和 ./eng/runtime-link.ps1，检查 InitializeModules、RhNewArray、RhThrowEx、ProcessFinalizers、RhpResolveInterfaceMethod 均由 Heap.o 定义。部分链接剩 99 个符号。另用上游 Bootstrap/main.cpp 作真正的 ELF 入口并开启 --gc-sections 后还需 39 个入口，其中 26 个 SystemNative_*。仍未运行完整类库。
+
+### ARM EHABI
+
+./eng/unwind.ps1 使用固定源码内的 LLVM libunwind bare-metal ARM EHABI 模式、上游 UnixNativeCodeManager 和 UnwindHelpers。VitaSDK 的 libgcc 和 LLVM 同时提供 _Unwind_Resume 等符号。先对自带 LLVM 和使用它的代码管理模块做部分链接，再按上游 Full/CMakeLists.txt 的做法，仅将 LLVM 对象提供的符号改为局部可见。重复定义已消除，RhRegisterOSModule 已解析。展开行为还需实际 throw/catch 验证。

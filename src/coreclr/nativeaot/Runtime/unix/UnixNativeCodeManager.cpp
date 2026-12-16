@@ -17,7 +17,7 @@
 #define GCINFODECODER_NO_EE
 #include "gcinfodecoder.cpp"
 
-#include "NativeContext.h"
+#include <NativeContext.h>
 #include "UnwindHelpers.h"
 
 #include "eventtracebase.h"
@@ -1720,7 +1720,9 @@ bool RhRegisterOSModule(void * pModule,
 
     pUnixNativeCodeManager.SuppressRelease();
 
+#ifdef FEATURE_EVENT_TRACE
     ETW::LoaderLog::ModuleLoad(pModule);
+#endif
 
     return true;
 }
