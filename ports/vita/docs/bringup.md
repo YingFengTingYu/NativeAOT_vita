@@ -14,3 +14,9 @@ $bin = '.tools/vitasdk/bin'
 - 保留 `-O` 的 RyuJIT 优化，显式 `--noscan`。删掉后 ILC 在 ILScanner.Scan 中无条件索取 System.Buffer.BulkMoveWithWriteBarrier、类型转换等完整版助手并报错。当前 CoreLib 仅支撑无分配代码，不支持托管堆、异常处理、反射、线程或完整 BCL。未解析的方法或链接符号必须报错。
 - [configurecompiler.cmake](https://github.com/dotnet/runtime/blob/ee358105ac01d75539f3b08a5afd8230664af4ff/eng/native/configurecompiler.cmake#L899-L917) 的 Unix ARM 默认 Thumb、ARMv7-A、VFPv3，softfp 需显式选择。VitaSDK 使用 Cortex-A9、Thumb-2、NEON、hard-float。ILC 的 ARM32 没有可配置的 `--instruction-set` 列表。[targetarm.h](https://github.com/dotnet/runtime/blob/ee358105ac01d75539f3b08a5afd8230664af4ff/src/coreclr/jit/targetarm.h#L14) 定义 USE_HELPERS_FOR_INT_DIV。
 - 原始对象的 readelf -A 会报 LEB 错误。[ElfObjectWriter](https://github.com/dotnet/runtime/blob/ee358105ac01d75539f3b08a5afd8230664af4ff/src/coreclr/tools/Common/Compiler/ObjectWriter/ElfObjectWriter.cs#L616-L638) 写死 arm7tdmi/v4T，文件属性子段长度少了一个字节。不可凭这个标签判定实际指令。
+
+## 软件除法
+
+`./tests/divide.ps1` 通过。两个不透明输入使有符号和无符号 32 位除数无法常量折叠。ILC 首次要求 System.Math.DivInt32/DivUInt32，经 VitaSDK C 助手链接到 libgcc 的 __aeabi_idiv/__aeabi_uidiv，在原始托管对象、C 对象和部分链接结果中均未找到 SDIV/UDIV。测试里的 input 只用于保留变量，本步骤仅检查生成和链接，未执行。零除与有符号溢出触发 abort，无托管异常展开。ld 对 libgcc pr-support.o 缺少 .note.GNU-stack 有警告。
+
+eng/arm.ps1 仅接受固定 ILC 的原始 hard-float 属性序列，修正 Tag_File 长度、CPU 名称、v7-A、Thumb-2、VFPv3、NEONv1，并对比 readelf 输出。该步骤只改 ELF 元数据和 thunk 对齐，不改指令。使用不同 ILC 时应重新核对。
