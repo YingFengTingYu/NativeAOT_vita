@@ -35,3 +35,11 @@ Vita 用户态没有任意暂停线程并改写寄存器的公共接口。保留
 ## 重建开发环境
 
 在未激活 Vita 私有 CLI 的 PowerShell 7.3+ 中执行 ./eng/setup.ps1。交叉 JIT 通过子 PowerShell 调用 Visual Studio 开发环境，避免把 MSVC 的环境变量带到 VitaSDK 编译。2026-12-16 22:45 至 22:48 已完整执行，ILC、ARM32 交叉 JIT、CoreLib、Vita 本机运行时、引导归档、私有 CLI 和工作负载构建成功。./tests/sdk-link.ps1 经 96 个库链接 2,310 个入口，python bindings/generate.py --check 通过。
+
+## 线程生命周期和竞争
+
+执行 dotnet run --project samples/ThreadStress -c Release -p:VitaVerify=exit。2026-12-16 22:45:06 第一版在 Vita3K 通过。完整重建后 22:49:14 的 NAOT00012 也返回 0，且现在要求线程退出时内核精确返回 SCE_KERNEL_ERROR_UNKNOWN_THREAD_ID。这个主动查询已删除线程的测试会在模拟器日志产生预期的 0x80028021。
+
+- 主线程先验证 Monitor.Wait 超时，启动 3 个工作线程并在锁内等待它们到齐。确认 Join 会超时，PulseAll 后每个工作线程分配 8 轮数组并请求回收。合计检查 3,072 个对象的字节、锁内计数、线程本地值和 24 次 GC 请求。竞争的 GC 请求可合并。
+- 顺序创建并 Join 64 个短命线程。每个线程在存活时必须成功查询自己的 UID，退出后由主线程确认内核已释放它。每一轮 ThreadStatic 都从零开始。每 8 轮显式回收一次。
+- 8 批各 32 个任务，通过 Task.WhenAll 等待，Interlocked 求和得到 4,224。初测日志显示 pool=3、processors=3，线程池大小可变。
