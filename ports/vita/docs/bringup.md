@@ -40,3 +40,7 @@ Hello 的 C# 代码负责绘制、提交帧缓冲、等待垂直同步和检测 
 `./eng/setup.ps1` 从源码构建 ILC，`./eng/compile.ps1` 改用 `--targetos vita --targetarch arm`。仅对 Vita 禁用 CORJIT_FLAG_RELATIVE_CODE_RELOCS，交给 JIT 生成绝对 MOVW/MOVT，保留 -Wl,-q。ELF 写入器直接生成 v7-A、Thumb-2、VFPv3、NEONv1 和 VFP registers，修正 Tag_File 长度。已移除原型的 objcopy 属性替换。armel 负例在 ILC 目标解析阶段被拒绝。
 
 `./eng/link.ps1` 通过。readelf -rW 可见 R_ARM_THM_MOVW_ABS_NC / MOVT_ABS，vita-elf-create 生成类型 0xfe04 且包含 .sce.rel 的 VELF，vita-make-fself -s 生成 eboot.bin。软件除法检查再次通过。此时尚未验证系统装载。
+
+## 首个 VPK
+
+在上述链接之后运行 `./eng/pack.ps1`，用 `tar.exe -tf artifacts/publish/Hello.vpk` 核对 6 个条目。包含 eboot.bin、sce_sys/param.sfo、128×128 图标、LiveArea 的背景、启动图和 template.xml。Title ID 默认为 NAOT00001。只确认打包，不据此宣称设备可启动。
