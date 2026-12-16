@@ -1,0 +1,13 @@
+{
+  "version": "11.0.1",
+  "workloads": {
+    "vita": {
+      "description": "PS Vita homebrew (NativeAOT, VitaSDK, Windows x64)",
+      "packs": [ "NativeAOT.Vita.Sdk", "NativeAOT.Vita.Templates" ]
+    }
+  },
+  "packs": {
+    "NativeAOT.Vita.Sdk": { "kind": "sdk", "version": "11.0.1-dev.1" },
+    "NativeAOT.Vita.Templates": { "kind": "template", "version": "11.0.1-dev.1" }
+  }
+}

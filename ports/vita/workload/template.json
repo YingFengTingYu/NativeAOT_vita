@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "NativeAOT_vita contributors",
+  "name": "PS Vita NativeAOT application",
+  "identity": "NativeAOT.Vita.Hello",
+  "shortName": "vita",
+  "classifications": [ "Console", "PS Vita" ],
+  "tags": { "language": "C#", "type": "project" },
+  "sourceName": "VitaApp",
+  "preferNameDirectory": true
+}

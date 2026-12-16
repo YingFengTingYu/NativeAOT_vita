@@ -54,3 +54,7 @@ python tests/hello.py
 ```
 
 2026-12-16，Python 3.15.2，以上测试通过。检查 VPK CRC、SFO 字段、PNG 尺寸和 SELF 段表，核对 __managedcode 与同次编译 ELF 字节一致。Unicorn 使用 Cortex-A9，在链接地址映射 VPK 中的 SELF 段，从 VitaSDK 的 C main 执行到 __managed__Main 和 Program.Main，C# 写出的 960×544 图像保存在 artifacts/probe/frame.png。测试双帧输入（无键、START）和内存分配失败、显示失败、手柄读取失败。只替代系统导入，未运行固件、模块启动、系统重定位或 Vita3K。不能用此结果推断已在设备上安装成功。
+
+## 从模板发布
+
+`./eng/corelib.ps1`、`./eng/private-cli.ps1`、`./eng/workload.ps1` 已接入 setup。激活后用 `dotnet new vita -o Hello` 在仓库外带空格的临时目录创建项目，仅生成 Hello.csproj 和 Program.cs。无参数 `dotnet publish` 生成 bin/Release/net11.0-vita/publish/Hello.vpk。带空格的 `-o` 自定义输出目录也通过。用同次 obj/Release/net11.0-vita/vita 下的 ELF 和发布的 VPK 重新执行 tests/hello.py，全部通过。只在 .tools/dotnet 下安装开发 workload，依赖源码树中的编译器、脚本和工具。

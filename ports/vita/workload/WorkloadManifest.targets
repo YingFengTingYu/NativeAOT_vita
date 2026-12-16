@@ -1,0 +1,7 @@
+<Project>
+  <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' And '$(TargetFrameworkVersion)' == 'v11.0'">
+    <SdkSupportedTargetPlatformIdentifier Include="vita" DisplayName="PS Vita" />
+  </ItemGroup>
+  <Import Project="Sdk.props" Sdk="NativeAOT.Vita.Sdk"
+          Condition="'$(TargetPlatformIdentifier)' == 'vita' And '$(TargetFrameworkVersion)' == 'v11.0'" />
+</Project>

@@ -1,0 +1,3 @@
+<Project>
+  <!-- Isolate homebrew projects from dotnet/runtime's Arcade build. -->
+</Project>

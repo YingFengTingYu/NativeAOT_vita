@@ -55,3 +55,7 @@ try {
 } finally {
     Pop-Location
 }
+
+& "$PSScriptRoot/corelib.ps1"
+& "$PSScriptRoot/private-cli.ps1"
+& "$PSScriptRoot/workload.ps1"

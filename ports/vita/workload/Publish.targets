@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <VitaTitleId Condition="'$(VitaTitleId)' == ''">NAOT00001</VitaTitleId>
+    <VitaTitle Condition="'$(VitaTitle)' == ''">$(AssemblyName)</VitaTitle>
+    <VitaVersion Condition="'$(VitaVersion)' == ''">01.00</VitaVersion>
+  </PropertyGroup>
+  <Target Name="Publish" DependsOnTargets="Build" Condition="'$(IsPublishable)' == 'true'">
+    <Error Condition="'$(OutputType)' != 'Exe'" Text="Vita publishing requires OutputType Exe." />
+    <Error Condition="'$(VitaPwsh)' == ''" Text="Dot-source ports/vita/activate.ps1 first." />
+    <Exec Command="&quot;$(VitaPwsh)&quot; -NoProfile -File &quot;$(VitaPortRoot)/eng/publish.ps1&quot;"
+          EnvironmentVariables="VITA_INPUT=$(TargetPath);VITA_OUTPUT=$(IntermediateOutputPath)vita;VITA_PUBLISH=$(PublishDir);VITA_TITLE_ID=$(VitaTitleId);VITA_TITLE=$(VitaTitle);VITA_VERSION=$(VitaVersion)" />
+  </Target>
+</Project>

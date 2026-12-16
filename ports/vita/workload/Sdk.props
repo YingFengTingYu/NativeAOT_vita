@@ -1,0 +1,24 @@
+<Project>
+  <PropertyGroup>
+    <TargetPlatformVersion>1.0</TargetPlatformVersion>
+    <TargetPlatformSupported>true</TargetPlatformSupported>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <UseAppHost>false</UseAppHost>
+    <SelfContained>false</SelfContained>
+    <NoStdLib>true</NoStdLib>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <GenerateRuntimeConfigurationFiles>false</GenerateRuntimeConfigurationFiles>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AfterMicrosoftNETSdkTargets>$(AfterMicrosoftNETSdkTargets);$(VitaPortRoot)/workload/Publish.targets</AfterMicrosoftNETSdkTargets>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Remove="Microsoft.NETCore.App" />
+    <SupportedPlatform Include="vita" />
+    <SdkSupportedTargetPlatformVersion Include="1.0" />
+    <Reference Include="Vita.CoreLib" HintPath="$(VitaPortRoot)/artifacts/sdk/Vita.CoreLib.dll" Private="false" />
+  </ItemGroup>
+</Project>

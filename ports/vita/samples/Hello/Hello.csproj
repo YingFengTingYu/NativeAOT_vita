@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-vita</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <VitaTitleId>NAOT00001</VitaTitleId>
+    <VitaTitle>NativeAOT Hello</VitaTitle>
+    <VitaVersion>01.00</VitaVersion>
+  </PropertyGroup>
+</Project>
