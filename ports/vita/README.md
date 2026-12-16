@@ -66,7 +66,7 @@ static class Program
 </ItemGroup>
 ```
 
-在应用目录执行 `dotnet publish` 或 `dotnet run` 即可。还原遵循项目的 NuGet.Config。SDK 目录的配置默认清空包源，推荐在 SDK 目录外创建应用。也可以先用 `dotnet restore --source <本地源路径>` 再执行 `dotnet publish --no-restore`。发布会从 MSBuild 获取直接和传递依赖的运行时实现。含桌面原生库、运行时生成代码或依赖未移植系统接口的包仍需单独适配。
+在应用目录执行 `dotnet publish` 或 `dotnet run` 即可。还原遵循项目的 NuGet.Config。SDK 目录的配置默认清空包源，推荐在 SDK 目录外创建应用。也可以先用 `dotnet restore --source <本地源路径>` 再执行 `dotnet publish --no-restore`。离线还原普通 `net11.0` 类库时，私有 CLI 会复用宿主 SDK 已安装的框架引用包。若精简安装缺少 WindowsDesktop 或 AspNetCore 引用包且遇到 NU1101，可在纯托管类库的还原命令中加入 `-p:DisableTransitiveFrameworkReferenceDownloads=true`。发布会从 MSBuild 获取直接和传递依赖的运行时实现。含桌面原生库、运行时生成代码或依赖未移植系统接口的包仍需单独适配。
 
 ## 标准库
 

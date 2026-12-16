@@ -73,3 +73,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 运行 dotnet run --project samples/Https -c Release -p:VitaVerify=exit。测试在 Vita3K 内生成私有 CA，签发含 127.0.0.1 的临时服务端证书。SslStream 和 HttpClient 通过 IPv4 回环协商 TLS 1.2。仅信任测试根证书，禁用吊销和在线证书下载，验证回调只接受 SslPolicyErrors.None。首次请求必须收到正文 42。第二次清空受信列表，要求客户端抛出认证异常，证书链明确报告 PartialChain 或 UntrustedRoot，并且服务端没有收到有效 HTTP 请求。
 
 2026-12-16 23:40:45 加强错误断言后的 VPK 在单独便携实例运行，核对安装的 eboot.bin 和本轮日志，NAOT00021 输出 HTTPS loopback OK、Untrusted CA rejected PartialChain、managed-exit 0。未测试互联网、公共 CA 或真实设备。
+
+## 普通项目引用和离线还原
+
+额外把普通 net11.0 类库 Levels 作为 Game 的项目引用后，空缓存还原出现 NU1101。触发它的是普通 SDK 的传递框架探测，即使类库完全不使用 WindowsDesktop 或 AspNetCore 也会请求两个引用包。私有 CLI 现在从宿主 SDK 复制已安装的对应 11.0.1 引用包，仍然只让应用实际引用的运行库实现进入 ILC。未引入桌面或 ASP.NET 运行时。
+
+2026-12-16 23:46:29 多项目扩展复现通过。调用链为 App → Game → Levels 和 Game → Rules → Bonus，其中 Levels 使用 LINQ to XML、源生成正则、BinaryPrimitives 和 Vector2 读取关卡编号。空包缓存、专用本地包源和带空格路径下 dotnet publish 成功，随后 Vita3K NAOT00013 返回 0。保留 TypeDescriptor 的 IL2026 裁剪警告，不覆盖 COM。复验可执行 ./tests/references.ps1 -Emulator。
