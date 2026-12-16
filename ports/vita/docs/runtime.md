@@ -17,7 +17,7 @@ ARMEmitter 生成的辅助代码也需要 Vita 的绝对地址 MOVW/MOVT。重�
 ## 使用 VitaSDK 比较上游 GC
 
 ```powershell
-./eng/native-runtime.ps1 -CompareServer
+./eng/native-runtime.ps1 -Background -CompareServer
 ```
 
 2026-12-16 在 VitaSDK GCC 15.2.0 下验证了 AsmOffsetsVerify.cpp 的真实静态断言，编出 9 个 ARM32 汇编对象。NativeAOT 使用 DispatchResolve.S 实现 RhpInterfaceDispatch，未启用 CoreCLR 专用的 FEATURE_CACHED_INTERFACE_DISPATCH。VitaSDK 缺少 ucontext_t，thread.h 只前置声明异步中断上下文，线程挂起和栈扫描仍待适配。
@@ -86,7 +86,7 @@ dotnet publish ./samples/Heap -c Release -o ./artifacts/publish
 
 2026-12-16 生成 Heap.vpk，标题 ID 为 NAOT00002。原型使用 Vita.CoreLib、上游 NativeAOT 的 ARM32 分配器、真实 P/Invoke 转换、保守栈根枚举和阻塞式分代 GC。用 ILC --runtimeopt GCSegmentSize=400000 以十六进制配置 4 MiB 分段。启动时必须调用 GCConfig::Initialize 读取设置，否则会按默认大小预留。分离汇编归档成员，避免 ld -r 合并 .text 后拉入未使用的接口分派代码。
 
-VitaEnableGC 当前是实验选项。仅测试单线程、局部变量持有的数组，禁止依赖托管静态根、终结器或异常恢复。分配失败、数组越界和托管异常会终止进程。此路径不含上游完整 System.Private.CoreLib。
+VitaEnableGC 当前是实验选项。仅测试单线程、局部变量持有的对象图和数组，禁止依赖托管静态根、终结器或异常恢复。分配失败、数组越界和托管异常会终止进程。此路径不含上游完整 System.Private.CoreLib。
 
 ## 已打包堆测试
 
@@ -95,6 +95,12 @@ VitaEnableGC 当前是实验选项。仅测试单线程、局部变量持有的�
 ./tests/smoke.ps1
 ```
 
-2026-12-16 模拟 Cortex-A9，分别以原始地址和独立重定位后的代码段、数据段运行 Heap.vpk 内的 eboot.bin。ELF 仅提供符号地址。执行 C++ 静态初始化、上游 NativeAOT 转换帧和分配器，从主函数进入 C#，检测到 2049 次 RhpNewArrayFast、9 次 RhCollect、205 次保守栈扫描。数组累计有效载荷 16785408 字节，保留校验字节 123。普通内存申请 12582912、28672、65536 字节，屏幕另用 2 MiB CDRAM。模拟的显示调用检查实际缓冲区中的 GC OK 字形和 START 退出。原有 Hello、模板、21 个导入、5 个结构布局、软件除法与无效 Title ID 检查通过。
+2026-12-16 第一版单数组根测试模拟 Cortex-A9，分别以原始地址和独立重定位后的代码段、数据段运行 Heap.vpk 内的 eboot.bin。ELF 仅提供符号地址。执行 C++ 静态初始化、上游 NativeAOT 转换帧和分配器，从主函数进入 C#，检测到 2049 次 RhpNewArrayFast、9 次 RhCollect、205 次保守栈扫描。数组累计有效载荷 16785408 字节，保留校验字节 123。普通内存申请 12582912、28672、65536 字节，屏幕另用 2 MiB CDRAM。模拟的显示调用检查实际缓冲区中的 GC OK 字形和 START 退出。原有 Hello、模板、21 个导入、5 个结构布局、软件除法与无效 Title ID 检查通过。
 
 保守扫描可能暂时保留看起来像地址的整数，不能用扫描次数推断 GC 次数。后台 GC 与 Server 尚未运行基准。暂选单堆阻塞式收集，下一步需要对照真实系统时延、内存压力与帧预算。没有 Vita3K 或真机测试结论。
+
+### 当前样例的回归预期
+
+后续将 Heap 扩为 16 个节点的环，循环替换每个节点的数组。仍用 ./tests/heap.ps1 发布和执行。ARM 模型检查 RhpNewFast 和 RhpNewArrayFast 的调用总数大于 RhpGcAlloc 的慢路径调用数，确保覆盖快速分配。对 RhCollect 的实际寄存器参数计数，C# 侧还用 GC.CollectionCount 核实分代统计。校验数组的两个相隔较远的元素与长度，每 128 次分配后检查整个环。
+
+2026-12-16 已观察到 16 次对象分配、2048 次数组分配、2079 次 RhpAssignRef、2049 次分配慢路径、8 次显式第 0 代回收和 9 次显式第 2 代回收，共 34 次保守栈扫描。普通内存共申请 12677120 字节，数组累计载荷 16777216 字节。保持强弱句柄的独立原生回收测试，以便区分对象存活与真正回收。

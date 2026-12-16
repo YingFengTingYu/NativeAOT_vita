@@ -53,11 +53,11 @@ static class Program
 dotnet publish ./samples/Heap -c Release -o ./artifacts/publish
 ```
 
-首次启用时自动从本仓库使用 VitaSDK 构建 ARM32 运行时静态库。更新运行时源码后，请用 `./eng/gc-runtime.ps1` 重新构建。示例使用 2,049 个 8 KiB 数组，在分配过程中检查清零与存活数据，显式调用 9 次 `GC.Collect()`，成功后显示 `GC OK`，按 START 退出。默认使用单堆、阻塞式 Workstation GC，保守扫描栈根。4 MiB 分段在 CPU 模型中启动时预留 12 MiB 堆空间，另有辅助表。实际运行的帧时间和真机内存余量尚未测量。
+首次启用时自动从本仓库使用 VitaSDK 构建 ARM32 运行时静态库。更新运行时源码后，请用 `./eng/gc-runtime.ps1` 重新构建。示例用 16 个节点组成环，轮流引用 2,048 个 8 KiB 数组。显式触发 8 次第 0 代回收和 9 次全回收，逐次检查数据与环的完整性，并读取 `GC.CollectionCount`。通过后显示 `GC OK`，按 START 退出。默认使用单堆、阻塞式 Workstation GC，保守扫描栈根。4 MiB 分段在 CPU 模型中启动时预留 12 MiB 堆空间，另有辅助表。实际运行的帧时间和真机内存余量尚未测量。
 
 ## 能力边界
 
-- 编译器使用 `--targetos vita --targetarch arm`。开发用 [Vita.CoreLib](src/CoreLib) 默认走单线程无分配路径，支持基本数值、栈上的值类型、字符串字面量和静态调用。实验 GC 路径增加了局部字节数组和显式回收，尚未支持托管静态根、终结器、多线程、异常展开、反射或完整基类库。越界和分配失败会终止进程。当前没有使用 Linux ARM runtime pack。
+- 编译器使用 `--targetos vita --targetarch arm`。开发用 [Vita.CoreLib](src/CoreLib) 默认走单线程无分配路径，支持基本数值、栈上的值类型、字符串字面量和静态调用。实验 GC 路径增加了局部对象、引用字段、字节数组和显式回收，尚未支持托管静态根、终结器、多线程、异常展开、反射或完整基类库。越界和分配失败会终止进程。当前没有使用 Linux ARM runtime pack。
 - [Vita.Native](src/CoreLib/Native.g.cs) 按 [21 个白名单接口](bindings/api.tsv) 生成，覆盖显示、按键、触控、音频输出、文件 I/O、GXM 初始化与同步。原始接口保留指针和返回码，调用者负责缓冲区寿命和错误处理。文件路径传入以零结尾的字节串。GXM 回调仅能指向原生代码。扩展列表后运行 `./eng/bindings.ps1` 和 `./eng/corelib.ps1`。
 - 现有验证涵盖生成 VPK、ARM 指令执行和模拟系统导入。Vita3K、真机安装与显示、其他设备接口和 `dotnet run` 部署均待验证。下一步先检查系统加载器、启动日志和帧缓冲，再扩展运行时和 API。
 

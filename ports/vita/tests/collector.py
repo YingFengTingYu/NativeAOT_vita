@@ -3,7 +3,7 @@ from collections import Counter, deque
 from unicorn import UC_HOOK_CODE
 import sys
 from struct import pack, unpack
-from arm import Arm, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_ARM_REG_R1
+from arm import Arm, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_ARM_REG_R0, UC_ARM_REG_R1
 from unicorn import UC_HOOK_MEM_INVALID
 
 package = sys.argv[2] if len(sys.argv) > 2 else None
@@ -136,8 +136,10 @@ cpu.hook_add(UC_HOOK_MEM_INVALID, invalid)
 calls = Counter()
 def trace(cpu, pc, size, name):
     calls[name] += 1
+    if name == 'RhCollect':
+        calls['generation', cpu.reg_read(UC_ARM_REG_R0)] += 1
 for name, addr in arm.symbols.items():
-    if name in ('RhpNewArrayFast', 'RhCollect', '__managed__Main', 'RhpGcAlloc') or 'EnumGcRefsInRegionConservatively' in name:
+    if name in ('RhpNewFast', 'RhpAssignRef', 'RhpNewArrayFast', 'RhCollect', '__managed__Main', 'RhpGcAlloc') or 'EnumGcRefsInRegionConservatively' in name:
         arm.cpu.hook_add(UC_HOOK_CODE, trace, name, addr & ~1, addr & ~1)
 for name in arm.symbols:
     if '$' in name:
@@ -152,10 +154,13 @@ try:
     assert result == 0, result
     assert not any(mutexes.values())
     if package:
-        assert calls['__managed__Main'] == 1 and calls['RhpNewArrayFast'] == 2049
-        assert calls['RhCollect'] == 9 and calls['RhpGcAlloc'] > 0
+        assert calls['__managed__Main'] == 1 and calls['RhpNewArrayFast'] == 2048
+        assert calls['RhpNewFast'] == 16 and calls['RhpAssignRef'] == 2079
+        assert 0 < calls['RhpGcAlloc'] < calls['RhpNewArrayFast'] + calls['RhpNewFast']
+        assert calls['RhCollect'] == 17
+        assert calls['generation', 0] == 8 and calls['generation', 2] == 9
         scans = sum(v for k, v in calls.items() if 'EnumGcRefsInRegionConservatively' in k)
-        assert scans >= 9
+        assert scans >= 17
         assert calls['sceDisplaySetFrameBuf'] == calls['sceDisplayWaitVblankStart'] == calls['sceCtrlPeekBufferPositive'] == 1
         assert high - 0x88000000 < 13 << 20
         # Check the bitmap of "GC OK" in the submitted scanout buffer.
@@ -167,7 +172,7 @@ try:
                 color = 0xffbfe764 if bits & (1 << row) else 0xff2c1a0e
                 assert cpu.mem_read(address, 16) == pack('<I', color) * 4
         print('PASS packed Heap', 'relocated' if '--rebase' in sys.argv else 'original',
-              '2049 arrays, 9 explicit collections,', scans, 'stack scans, GC OK display, START')
+              '16 nodes, 2048 arrays, 2079 write barriers, 8 gen0 and 9 full collections,', scans, 'stack scans, GC OK display, START')
     else:
         print('PASS ARM32 strong survival and weak clearing after two full collections')
     print('Reservations', [n for addr, n in blocks.values() if addr != framebuffer])
