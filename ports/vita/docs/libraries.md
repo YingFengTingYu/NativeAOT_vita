@@ -115,3 +115,7 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 ## 同一进程的区域锁
 
 在上面的原生重建步骤后执行 dotnet run --project samples/Locks -c Release -p:VitaVerify=exit。Vita 在同一进程的 System.Native 层跟踪打开路径和字节范围，读锁可共享，写锁与重叠的其他句柄锁冲突。支持部分解锁、长度 0 到文件末尾、重命名后的路径跟随和关闭句柄释放。适用于通过 PAL 打开的常规文件，不能对外部进程、直接调用 VitaSDK 的 I/O 或不主动加锁的读写提供约束。文件名按 ASCII 大小写匹配，无法识别所有挂载别名。没有声称支持内核 flock 或完整 FileShare 语义。2026-12-17 00:19:31 Vita3K NAOT00027 双句柄验证相邻不冲突、区间冲突、切分后两边继续受保护、句柄关闭后重新加锁成功，返回 0。
+
+## 文件监听
+
+执行 ./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime 后，激活并运行 dotnet run --project samples/Watch -c Release -p:VitaVerify=exit。2026-12-17 00:21:49，Vita3K NAOT00028 的 FileSystemWatcher 收到 a.txt 创建、追加、a.txt 改名为 b.txt 和 b.txt 删除四类通知，校验名称后返回 0。按 .NET Unix 实现要求，将应用文件适配层的成功操作编码为 inotify 事件记录，使用 newlib 管道唤醒读取线程。队列上限 16 KiB，容量不足会发送溢出通知。只覆盖本进程经 System.Native 产生的事件，不能检测其他进程、存储卡外部变更或直接调用原生文件接口的操作。

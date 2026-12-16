@@ -49,6 +49,7 @@ static void LockIoState(void)
 }
 
 #include "pal_vita_files.h"
+#include "pal_vita_notify.h"
 
 char* SystemNative_GetCwd(char* buffer, int32_t length)
 {
@@ -103,7 +104,9 @@ intptr_t SystemNative_MksTemps(char* pattern, int32_t suffixLength)
     if (!path) return -1;
     int fd = mkstemps(path, suffixLength);
     if (fd >= 0 && path == local) strcpy(pattern, local + strlen("app0:/"));
-    return TrackFile(fd, path);
+    fd = TrackFile(fd, path);
+    if (fd >= 0) NotifyPath(path, VitaCreate);
+    return fd;
 }
 
 int32_t SystemNative_GetSpaceInfoForMountPoint(const char* name, MountPointInformation* info)
@@ -143,7 +146,9 @@ int32_t SystemNative_UTimensat(const char* path, TimeSpec* times)
     struct timeval values[2];
     for (int i = 0; i < 2; ++i)
         values[i] = (struct timeval){times[i].tv_sec, times[i].tv_nsec / 1000};
-    return utimes(p, values);
+    if (utimes(p, values)) return -1;
+    NotifyPath(p, VitaAttrib | VitaModify);
+    return 0;
 }
 
 int32_t SystemNative_FUTimens(intptr_t fd, TimeSpec* times)
@@ -152,7 +157,9 @@ int32_t SystemNative_FUTimens(intptr_t fd, TimeSpec* times)
     struct timespec values[2];
     for (int i = 0; i < 2; ++i)
         values[i] = (struct timespec){times[i].tv_sec, times[i].tv_nsec};
-    return futimens(fd, values);
+    if (futimens(fd, values)) return -1;
+    NotifyFd(fd, VitaAttrib | VitaModify);
+    return 0;
 }
 
 int32_t SystemNative_Access(const char* path, int32_t mode)
@@ -185,7 +192,12 @@ intptr_t SystemNative_Open(const char* path, int32_t flags, int32_t mode)
     if (flags & PAL_O_SYNC) f |= O_SYNC;
     char local[VitaPathSize];
     const char* p = NativePath(path, local);
-    return p ? TrackFile(open(p, f, mode), p) : -1;
+    if (!p) return -1;
+    bool created = (f & O_CREAT) && ((f & O_EXCL) || access(p, F_OK) < 0);
+    int fd = TrackFile(open(p, f, mode), p);
+    if (fd >= 0 && created) NotifyPath(p, VitaCreate);
+    else if (fd >= 0 && (f & O_TRUNC)) NotifyPath(p, VitaModify);
+    return fd;
 }
 
 static void ConvertStat(const struct stat* s, FileStatus* output)
@@ -287,6 +299,7 @@ int32_t SystemNative_CopyFile(intptr_t source, intptr_t destination, int64_t siz
         }
         size -= count;
     }
+    NotifyFd(destination, VitaModify);
     return 0;
 }
 
@@ -359,6 +372,7 @@ void SystemNative_SysLog(SysLogPriority priority, const char* message, const cha
 void VitaRemoveDescriptor(int fd);
 int32_t SystemNative_Close(intptr_t fd)
 {
+    CloseNotifications(fd);
     ForgetFile(fd);
     IsPipe(fd, true);
     VitaRemoveDescriptor(fd);
@@ -368,7 +382,9 @@ int32_t SystemNative_FSync(intptr_t fd) { return fsync(fd); }
 int32_t SystemNative_FTruncate(intptr_t fd, int64_t length)
 {
     if (length != (off_t)length) { errno = EOVERFLOW; return -1; }
-    return ftruncate(fd, (off_t)length);
+    if (ftruncate(fd, (off_t)length)) return -1;
+    NotifyFd(fd, VitaModify);
+    return 0;
 }
 
 int64_t SystemNative_LSeek(intptr_t fd, int64_t offset, int32_t whence)
@@ -380,16 +396,26 @@ int64_t SystemNative_LSeek(intptr_t fd, int64_t offset, int32_t whence)
 int32_t SystemNative_PRead(intptr_t fd, void* buffer, int32_t size, int64_t offset)
 {
     if (offset != (off_t)offset) { errno = EOVERFLOW; return -1; }
-    return pread(fd, buffer, size, (off_t)offset);
+    int result = pread(fd, buffer, size, (off_t)offset);
+    if (result > 0) NotifyFd(fd, VitaAccess);
+    return result;
 }
 
 int32_t SystemNative_PWrite(intptr_t fd, void* buffer, int32_t size, int64_t offset)
 {
     if (offset != (off_t)offset) { errno = EOVERFLOW; return -1; }
-    return pwrite(fd, buffer, size, (off_t)offset);
+    int result = pwrite(fd, buffer, size, (off_t)offset);
+    if (result > 0) NotifyFd(fd, VitaModify);
+    return result;
 }
 
-int32_t SystemNative_Read(intptr_t fd, void* buffer, int32_t size) { return read(fd, buffer, size); }
+int32_t SystemNative_Read(intptr_t fd, void* buffer, int32_t size)
+{
+    if (size < 0) { errno = EINVAL; return -1; }
+    int result = ReadWithNotifications(fd, buffer, size);
+    if (result > 0) NotifyFd(fd, VitaAccess);
+    return result;
+}
 int32_t SystemNative_Write(intptr_t fd, const void* buffer, int32_t size)
 {
     if (fd == STDOUT_FILENO || fd == STDERR_FILENO)
@@ -400,7 +426,9 @@ int32_t SystemNative_Write(intptr_t fd, const void* buffer, int32_t size)
         if (written < 0) { errno = EIO; return -1; }
         return size;
     }
-    return write(fd, buffer, size);
+    int result = write(fd, buffer, size);
+    if (result > 0) NotifyFd(fd, VitaModify);
+    return result;
 }
 
 int32_t SystemNative_ReadFromNonblocking(intptr_t fd, void* buffer, int32_t size)
@@ -444,6 +472,7 @@ int32_t SystemNative_Unlink(const char* path)
     const char* p = NativePath(path, local);
     if (!p || unlink(p)) return -1;
     UpdatePaths(p, NULL);
+    NotifyPath(p, VitaDelete);
     return 0;
 }
 
@@ -452,8 +481,16 @@ int32_t SystemNative_Rename(const char* oldPath, const char* newPath)
     char one[VitaPathSize], two[VitaPathSize];
     const char* from = NativePath(oldPath, one);
     const char* to = NativePath(newPath, two);
-    if (!from || !to || rename(from, to)) return -1;
+    if (!from || !to) return -1;
+    struct stat state;
+    uint32_t directory = !stat(from, &state) && S_ISDIR(state.st_mode) ? VitaDir : 0;
+    if (rename(from, to)) return -1;
     UpdatePaths(from, to);
+    LockIoState();
+    if (++s_moveCookie == 0) ++s_moveCookie;
+    EmitPath(from, VitaFrom | directory, s_moveCookie);
+    EmitPath(to, VitaTo | directory, s_moveCookie);
+    UnlockIoState();
     return 0;
 }
 
@@ -461,14 +498,18 @@ int32_t SystemNative_MkDir(const char* path, int32_t mode)
 {
     char local[VitaPathSize];
     const char* p = NativePath(path, local);
-    return p ? mkdir(p, mode) : -1;
+    if (!p || mkdir(p, mode)) return -1;
+    NotifyPath(p, VitaCreate | VitaDir);
+    return 0;
 }
 
 int32_t SystemNative_RmDir(const char* path)
 {
     char local[VitaPathSize];
     const char* p = NativePath(path, local);
-    return p ? rmdir(p) : -1;
+    if (!p || rmdir(p)) return -1;
+    NotifyPath(p, VitaDelete | VitaDir);
+    return 0;
 }
 
 DIR* SystemNative_OpenDir(const char* path)
