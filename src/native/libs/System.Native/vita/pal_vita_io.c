@@ -273,3 +273,60 @@ int32_t SystemNative_Poll(PollEvent* events, uint32_t count, int32_t ms, uint32_
 {
     return Common_Poll(events, count, ms, ready);
 }
+
+// The SDK has scalar positional I/O but lacks readv/writev. A short
+// transfer terminates the operation, including EOF and partial writes.
+static int64_t Transfer(intptr_t fd, IOVector* vectors, int32_t count, int64_t offset, bool writeData, bool positional)
+{
+    if (count < 0 || (count > 0 && !vectors) || (positional && offset < 0)) { errno = EINVAL; return -1; }
+    int64_t total = 0;
+    for (int32_t i = 0; i < count; i++)
+    {
+        uintptr_t size = vectors[i].Count;
+        if (size == 0) continue;
+        if (size > INT_MAX || offset > INT64_MAX - total - size)
+        {
+            errno = EOVERFLOW;
+            return total ? total : -1;
+        }
+        uint8_t* p = vectors[i].Base;
+        int32_t n;
+        if (positional)
+            n = writeData ? SystemNative_PWrite(fd, p, size, offset + total) : SystemNative_PRead(fd, p, size, offset + total);
+        else
+            n = writeData ? SystemNative_Write(fd, p, size) : SystemNative_Read(fd, p, size);
+        if (n < 0) return total ? total : -1;
+        total += n;
+        if ((uintptr_t)n < size) break;
+    }
+    return total;
+}
+int64_t SystemNative_PReadV(intptr_t fd, IOVector* v, int32_t n, int64_t offset) { return Transfer(fd, v, n, offset, false, true); }
+int64_t SystemNative_PWriteV(intptr_t fd, IOVector* v, int32_t n, int64_t offset) { return Transfer(fd, v, n, offset, true, true); }
+int64_t SystemNative_ReadV(intptr_t fd, IOVector* v, int32_t n) { return Transfer(fd, v, n, 0, false, false); }
+int64_t SystemNative_WriteV(intptr_t fd, IOVector* v, int32_t n) { return Transfer(fd, v, n, 0, true, false); }
+
+int32_t SystemNative_ChMod(const char* path, int32_t mode)
+{
+    char local[VitaPathSize];
+    const char* p = NativePath(path, local);
+    return p ? chmod(p, mode) : -1;
+}
+int32_t SystemNative_FChMod(intptr_t fd, int32_t mode) { return fchmod(fd, mode); }
+int32_t SystemNative_FcntlSetFD(intptr_t fd, int32_t flags) { return fcntl(fd, F_SETFD, flags); }
+
+int64_t SystemNative_SysConf(int32_t name)
+{
+    if (name == PAL_SC_PAGESIZE) return 4096;
+    if (name == PAL_SC_CLK_TCK) return CLOCKS_PER_SEC;
+    errno = EINVAL;
+    return -1;
+}
+
+// There is no file-backed mmap, POSIX shared memory or memfd on this target.
+int32_t SystemNative_IsMemfdSupported(void) { return 0; }
+intptr_t SystemNative_MemfdCreate(const char* name, int32_t readOnly) { errno = ENOTSUP; return -1; }
+intptr_t SystemNative_ShmOpen(const char* name, int32_t flags, int32_t mode) { errno = ENOTSUP; return -1; }
+int32_t SystemNative_ShmUnlink(const char* name) { errno = ENOTSUP; return -1; }
+int32_t SystemNative_MAdvise(void* p, uint64_t size, int32_t advice) { errno = ENOTSUP; return -1; }
+int32_t SystemNative_MSync(void* p, uint64_t size, int32_t flags) { errno = ENOTSUP; return -1; }

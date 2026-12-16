@@ -39,3 +39,7 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 运行 ./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime，激活后 dotnet run --project samples/Sockets -c Release -p:VitaVerify=exit。复用上游 Unix 地址、选项、收发及错误转换，VitaSDK newlib 使用 IPv4。未实现的地址族和协议选项报告不支持。Vita 没有 FIONREAD，按需用非消费式 MSG_PEEK 查询数据。初次运行在 SocketAsyncEngine 收到 ENOSYS，接入 poll 和按方向重新激活的事件注册表，关闭描述符前撤销注册。参考 libnx 的就绪通知做法。
 
 2026-12-16 23:18:41 在 Vita3K NAOT00016 核对线程池客户端与主线程服务端的 TCP 37 → 42 往返、UDP 数据报 81、ConnectAsync、AcceptAsync 和 8 轮延迟发送与异步接收。Vita3K 报 managed-exit 0。首次异步连接时模拟器在连接过程中返回 SceNet EWOULDBLOCK，按 Unix 的等待连接约定映射为 EINPROGRESS。日志里的 0x80410123 是非阻塞等待，sceNetCtlInit 仍标为 Stub。测试仅用 127.0.0.1，不覆盖远端网络、IPv6、Unix 域套接字或 TLS。
+
+## HTTP 和文件扩展
+
+./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime 后执行 dotnet run --project samples/Http -c Release -p:VitaVerify=exit。等待连接用 TcpListener，HttpClient 使用关闭代理的 SocketsHttpHandler。地址由监听器在 127.0.0.1 自动选择端口，服务端只在路径与方法匹配时返回正确正文。2026-12-16 23:21:07 Vita3K NAOT00018 报 HTTP loopback OK 和 managed-exit 0。此项只验证 HTTP/1.1。网络接口信息使用 SceNetCtl 查询默认 IPv4 连接，无法订阅 Unix 路由通知。文件向量 I/O 逐段调用 newlib，短传输时停止，不承诺跨段原子性。没有文件映射、memfd 或 POSIX 共享内存时报告不支持。

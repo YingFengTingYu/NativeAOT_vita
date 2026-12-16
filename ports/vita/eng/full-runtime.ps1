@@ -15,7 +15,7 @@ arm-vita-eabi-g++ @cpu @defines @includes @cxx -c "$runtime/vita/Platform.cpp" -
 arm-vita-eabi-g++ @cpu @defines @includes @cxx -c "$runtime/../Bootstrap/main.cpp" -o "$build/real-startup.o"
 $helpers = @('AllocFast','WriteBarriers') + (Get-ChildItem "$runtime/arm/*.S").BaseName
 $units = @('real-startup','common','wks','clrgc.disabled','PalVita','Events','gc-memory','unwind',
-           'pal_errno','pal_string','pal_networking','pal_vita_io','System.Native','System.Threading','Platform','VitaThreads') + $helpers
+           'pal_errno','pal_string','pal_networking','pal_runtimeinformation','pal_vita_netinfo','pal_vita_io','System.Native','System.Threading','Platform','VitaThreads') + $helpers
 $objects = $units | ForEach-Object { "$build/$_.o" }
 if (Test-Path "$build/vita-full.a") { Remove-Item -LiteralPath "$build/vita-full.a" }
 arm-vita-eabi-ar rcs "$build/vita-full.a" @objects
