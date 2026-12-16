@@ -1,11 +1,14 @@
 """Execute the linked NativeAOT collector on Cortex-A9, with modeled kernel/CRT services."""
-from collections import deque
+from collections import Counter, deque
+from unicorn import UC_HOOK_CODE
 import sys
 from struct import pack, unpack
 from arm import Arm, UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP, UC_ARM_REG_R1
 from unicorn import UC_HOOK_MEM_INVALID
 
-arm = Arm(sys.argv[1])
+package = sys.argv[2] if len(sys.argv) > 2 else None
+arm = Arm(sys.argv[1], package, '--rebase' in sys.argv)
+framebuffer = 0x90000000
 cpu = arm.cpu
 blocks = {}
 events = {}
@@ -34,6 +37,11 @@ def service(name, a, b, c, d):
         free = budget - sum(size for _, size in blocks.values())
         cpu.mem_write(a, pack('<IIII', 16, free, 0, 0))
     elif name == 'sceKernelAllocMemBlock':
+        if b == 0x09408060:
+            assert c == 0x200000 and package
+            cpu.mem_map(framebuffer, c)
+            blocks[uid] = framebuffer, c
+            return uid
         assert b == 0x0c20d060 and c % 4096 == 0
         align = unpack('<I', cpu.mem_read(d + 8, 4))[0] if d else 4096
         base = (high + align - 1) & -align
@@ -91,6 +99,16 @@ def service(name, a, b, c, d):
         return 10
     elif name == 'sceKernelGetThreadCpuAffinityMask':
         return 0x70000
+    elif name == 'sceDisplaySetFrameBuf':
+        assert b == 1 and unpack('<6I', cpu.mem_read(a, 24)) == (24, framebuffer, 960, 0, 960, 544)
+        calls[name] += 1
+    elif name == 'sceDisplayWaitVblankStart':
+        calls[name] += 1
+    elif name == 'sceCtrlPeekBufferPositive':
+        assert a == 0 and c == 1
+        cpu.mem_write(b, pack('<QI20x', 1, 8))
+        calls[name] += 1
+        return 1
     elif name == 'sceKernelGetTLSAddr':
         assert a < 1024
         return 0x83000000 + a * 4
@@ -115,8 +133,16 @@ def invalid(cpu, access, addr, size, value, data):
 
 
 cpu.hook_add(UC_HOOK_MEM_INVALID, invalid)
+calls = Counter()
+def trace(cpu, pc, size, name):
+    calls[name] += 1
+for name, addr in arm.symbols.items():
+    if name in ('RhpNewArrayFast', 'RhCollect', '__managed__Main', 'RhpGcAlloc') or 'EnumGcRefsInRegionConservatively' in name:
+        arm.cpu.hook_add(UC_HOOK_CODE, trace, name, addr & ~1, addr & ~1)
 for name in arm.symbols:
-    if name.startswith(('sceKernel', 'sceClib')) or name in ('abort', '_sbrk_r', 'getenv'):
+    if '$' in name:
+        continue
+    if name.startswith(('sceKernel', 'sceClib', 'sceDisplay', 'sceCtrl')) or name in ('abort', '_sbrk_r', 'getenv'):
         arm.intercept(name, service)
 try:
     for ptr in range(arm.symbols['__init_array_start'], arm.symbols['__init_array_end'], 4):
@@ -125,8 +151,26 @@ try:
     result = arm.call('main', count=120000000)
     assert result == 0, result
     assert not any(mutexes.values())
-    print('PASS ARM32 Workstation GC: strong survival, weak clearing, two full collections, blocks',
-          [n for _, n in blocks.values()])
+    if package:
+        assert calls['__managed__Main'] == 1 and calls['RhpNewArrayFast'] == 2049
+        assert calls['RhCollect'] == 9 and calls['RhpGcAlloc'] > 0
+        scans = sum(v for k, v in calls.items() if 'EnumGcRefsInRegionConservatively' in k)
+        assert scans >= 9
+        assert calls['sceDisplaySetFrameBuf'] == calls['sceDisplayWaitVblankStart'] == calls['sceCtrlPeekBufferPositive'] == 1
+        assert high - 0x88000000 < 13 << 20
+        # Check the bitmap of "GC OK" in the submitted scanout buffer.
+        glyphs = bytes.fromhex('3e41495172 3e41414122 0000000000 3e4141413e 7f08142241')
+        for i, bits in enumerate(glyphs):
+            x = 48 + (i // 5) * 24 + (i % 5) * 4
+            for row in range(7):
+                address = framebuffer + ((64 + row * 4) * 960 + x) * 4
+                color = 0xffbfe764 if bits & (1 << row) else 0xff2c1a0e
+                assert cpu.mem_read(address, 16) == pack('<I', color) * 4
+        print('PASS packed Heap', 'relocated' if '--rebase' in sys.argv else 'original',
+              '2049 arrays, 9 explicit collections,', scans, 'stack scans, GC OK display, START')
+    else:
+        print('PASS ARM32 strong survival and weak clearing after two full collections')
+    print('Reservations', [n for addr, n in blocks.values() if addr != framebuffer])
 except Exception:
     print(list(last))
     for reg in (UC_ARM_REG_PC, UC_ARM_REG_LR):

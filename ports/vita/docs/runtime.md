@@ -87,3 +87,14 @@ dotnet publish ./samples/Heap -c Release -o ./artifacts/publish
 2026-12-16 生成 Heap.vpk，标题 ID 为 NAOT00002。原型使用 Vita.CoreLib、上游 NativeAOT 的 ARM32 分配器、真实 P/Invoke 转换、保守栈根枚举和阻塞式分代 GC。用 ILC --runtimeopt GCSegmentSize=400000 以十六进制配置 4 MiB 分段。启动时必须调用 GCConfig::Initialize 读取设置，否则会按默认大小预留。分离汇编归档成员，避免 ld -r 合并 .text 后拉入未使用的接口分派代码。
 
 VitaEnableGC 当前是实验选项。仅测试单线程、局部变量持有的数组，禁止依赖托管静态根、终结器或异常恢复。分配失败、数组越界和托管异常会终止进程。此路径不含上游完整 System.Private.CoreLib。
+
+## 已打包堆测试
+
+```powershell
+./tests/heap.ps1
+./tests/smoke.ps1
+```
+
+2026-12-16 模拟 Cortex-A9，分别以原始地址和独立重定位后的代码段、数据段运行 Heap.vpk 内的 eboot.bin。ELF 仅提供符号地址。执行 C++ 静态初始化、上游 NativeAOT 转换帧和分配器，从主函数进入 C#，检测到 2049 次 RhpNewArrayFast、9 次 RhCollect、205 次保守栈扫描。数组累计有效载荷 16785408 字节，保留校验字节 123。普通内存申请 12582912、28672、65536 字节，屏幕另用 2 MiB CDRAM。模拟的显示调用检查实际缓冲区中的 GC OK 字形和 START 退出。原有 Hello、模板、21 个导入、5 个结构布局、软件除法与无效 Title ID 检查通过。
+
+保守扫描可能暂时保留看起来像地址的整数，不能用扫描次数推断 GC 次数。后台 GC 与 Server 尚未运行基准。暂选单堆阻塞式收集，下一步需要对照真实系统时延、内存压力与帧预算。没有 Vita3K 或真机测试结论。

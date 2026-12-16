@@ -1,6 +1,8 @@
 #include "common.h"
 #include "gcenv.h"
+#include "gcenv.ee.h"
 #include "gcheaputilities.h"
+#include "gcconfig.h"
 #include "RhConfig.h"
 extern "C" {
     RhConfig::Config g_compilerEmbeddedKnobsBlob = {0};
@@ -22,6 +24,7 @@ bool InitializeGCHeap();
 
 int main()
 {
+    GCConfig::Initialize();
     if (!GCToOSInterface::Initialize()) return 1;
     if (!RestrictedCallouts::Initialize()) return 2;
     if (!RuntimeInstance::Initialize(nullptr)) return 3;

@@ -1,6 +1,6 @@
 # NativeAOT_vita
 
-Windows x64 上的 .NET 11 NativeAOT → PS Vita homebrew 移植实验。当前里程碑为纯 C# Hello VPK。开发分支为 `codex/vita`。
+Windows x64 上的 .NET 11 NativeAOT → PS Vita homebrew 移植实验。已能发布纯 C# Hello VPK 和使用上游阻塞式 GC 的实验 VPK。开发分支为 `codex/vita`。
 
 从 ports/vita 目录用 PowerShell 7.3+ 运行 `./eng/setup.ps1`。需要 .NET SDK 11.0.101、curl.exe 和 tar.exe。工具解压到忽略的 `.tools`，不修改全局 SDK。
 
@@ -45,19 +45,32 @@ static class Program
 
 `Display.Show` 在一个 960×544 的 CDRAM 缓冲区绘制可打印 ASCII，支持换行。`Controller.WaitForPress` 每帧检查指定的按键掩码。应用不需要原生入口或 P/Invoke 声明。VitaSDK 的启动代码调用 [本机入口](src/native/startup.c)，后者经 ILC 导出的 `__managed__Main` 进入 C#。绘制循环和控制器轮询均为托管源码编译出的 Thumb-2 指令。
 
+## 试用托管堆
+
+[Heap 示例](samples/Heap/Program.cs) 也只需两个文件。项目中设置 `<VitaEnableGC>true</VitaEnableGC>`，然后执行以下命令。
+
+```powershell
+dotnet publish ./samples/Heap -c Release -o ./artifacts/publish
+```
+
+首次启用时自动从本仓库使用 VitaSDK 构建 ARM32 运行时静态库。更新运行时源码后，请用 `./eng/gc-runtime.ps1` 重新构建。示例使用 2,049 个 8 KiB 数组，在分配过程中检查清零与存活数据，显式调用 9 次 `GC.Collect()`，成功后显示 `GC OK`，按 START 退出。默认使用单堆、阻塞式 Workstation GC，保守扫描栈根。4 MiB 分段在 CPU 模型中启动时预留 12 MiB 堆空间，另有辅助表。实际运行的帧时间和真机内存余量尚未测量。
+
 ## 能力边界
 
-- 编译器使用 `--targetos vita --targetarch arm`。开发用 [Vita.CoreLib](src/CoreLib) 只支持当前无分配、单线程的引导场景。可使用基本数值、栈上的值类型、字符串字面量和静态调用。尚无完整 NativeAOT PAL、GC、托管异常展开、线程、反射、完整基类库或任意 NuGet 库兼容性。当前没有使用 Linux ARM runtime pack。
+- 编译器使用 `--targetos vita --targetarch arm`。开发用 [Vita.CoreLib](src/CoreLib) 默认走单线程无分配路径，支持基本数值、栈上的值类型、字符串字面量和静态调用。实验 GC 路径增加了局部字节数组和显式回收，尚未支持托管静态根、终结器、多线程、异常展开、反射或完整基类库。越界和分配失败会终止进程。当前没有使用 Linux ARM runtime pack。
 - [Vita.Native](src/CoreLib/Native.g.cs) 按 [21 个白名单接口](bindings/api.tsv) 生成，覆盖显示、按键、触控、音频输出、文件 I/O、GXM 初始化与同步。原始接口保留指针和返回码，调用者负责缓冲区寿命和错误处理。文件路径传入以零结尾的字节串。GXM 回调仅能指向原生代码。扩展列表后运行 `./eng/bindings.ps1` 和 `./eng/corelib.ps1`。
 - 现有验证涵盖生成 VPK、ARM 指令执行和模拟系统导入。Vita3K、真机安装与显示、其他设备接口和 `dotnet run` 部署均待验证。下一步先检查系统加载器、启动日志和帧缓冲，再扩展运行时和 API。
 
 ## 验证
 
-Python 仅用于测试。在本目录执行以下命令。详细结果和曾遇到的阻塞见[验证记录](docs/bringup.md)。
+Python 仅用于测试。在本目录执行以下命令。详细结果和阻塞见 [Hello 验证记录](docs/bringup.md) 和 [运行时及 GC 验证记录](docs/runtime.md)。
 
 ```powershell
 python -m pip install --only-binary=:all: --target .tools/python unicorn==2.1.4 pyelftools==0.32
 ./tests/smoke.ps1
+./tests/memory.ps1
+./tests/collector.ps1
+./tests/heap.ps1
 ```
 
 测试会在系统临时目录创建独立项目，保留日志中标出的目录供检查。检查原始 SELF、重定位后的画面、START 退出和三种错误返回，并核对所有绑定的链接结果和五个结构的布局。生成的 `frame.png` 位于测试项目的 `obj/Release/net11.0-vita/vita` 下。它来自 CPU 模型中的帧缓冲。
