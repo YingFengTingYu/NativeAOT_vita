@@ -10,3 +10,4 @@ dotnet run --project "$root/samples/Hello" -c Release -p:VitaVerify=52ce8745 @ex
 foreach ($project in 'FullHeap','HeapLimit','Exceptions','Finalizers','Devices') {
     dotnet run --project "$root/samples/$project" -c Release -p:VitaVerify=exit @extra
 }
+& "$PSScriptRoot/threading.ps1" -Vita3KPath $Vita3KPath

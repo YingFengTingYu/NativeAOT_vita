@@ -40,6 +40,7 @@ try {
         dotnet run -c Release -p:VitaVerify=52ce8745
         dotnet run --project "$sdk/samples/Devices" -c Release -p:VitaVerify=exit
         dotnet run --project "$sdk/samples/HeapLimit" -c Release -p:VitaVerify=exit
+        & "$PSScriptRoot/threading.ps1" -SdkRoot $sdk
     }
     Write-Host "PASS clean SDK installation, two-file template and publish -> $package"
 } finally { Pop-Location }

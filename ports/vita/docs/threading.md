@@ -47,3 +47,11 @@ Vita 用户态没有任意暂停线程并改写寄存器的公共接口。保留
 ## 定时取消和等待对象
 
 2026-12-16 22:49:40 在重新构建的源码 SDK 执行 dotnet run --project samples/Threads -c Release -p:VitaVerify=exit。CancelAfter 取消无限期 Task.Delay，并核对异常令牌。检查 WaitAny 超时、Thread.Sleep 后的自动重置、注册到线程池的一次性等待和 WaitAll。客体输出 Cancellation, WaitAny, WaitAll and registered wait OK，随后 managed-exit 0，进程退出 0。
+
+## 自动复验和范围
+
+在源码的 ports/vita 目录执行 ./tests/threading.ps1 -Repeat 2，或指定 -Vita3KPath 指向独立的便携 Vita3K.exe。2026-12-16 22:49 至 22:51 两轮三个样例均通过。每个应用都重新发布到 verify 目录，验证器核对本轮随机标记、安装的 eboot.bin 哈希、托管返回码以及各自的客体输出。之前的初版 VPK 也分别重复冷启动 4 次，12 次均观察到进程退出 0。用 arm-vita-eabi-nm 和 arm-vita-eabi-objdump -d 核对 ConcurrentGC.elf 中 ConcurrentGC_Program__BusyLoop 的回边读取 RhpTrapThreads，非零时跳转调用 RhpGcPoll。
+
+./tests/vita3k.ps1 和带模拟器的 ./tests/bundle.ps1 均包含上述三个样例。源码回归还通过了 ./tests/full.ps1 -ReuseRuntime、./tests/memory.ps1、./tests/collector.ps1 -ReuseRuntime、./tests/smoke.ps1、./tests/heap.ps1 和 ./tests/sdk-imports.ps1。
+
+作用范围是默认完整 CoreLib、单堆阻塞式回收以及主线程和运行时创建的线程。默认工作线程栈 512 KiB，最小 64 KiB，按 4 KiB 对齐，终结器栈 256 KiB。未接入外部原生线程的 TLS 生命周期，不能从这类线程回调托管代码。内核线程名在创建时确定，运行中重命名不受支持。未实现硬件异常转发和任意位置抢占挂起。模拟器无法给出可靠的物理核利用率或真实硬件时序。尚未实机验证。
