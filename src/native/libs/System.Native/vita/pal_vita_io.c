@@ -4,6 +4,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <strings.h>
 #include <poll.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/clib.h>
@@ -46,6 +47,8 @@ static void LockIoState(void)
     while (__atomic_test_and_set(&s_ioLock, __ATOMIC_ACQUIRE))
         sceKernelDelayThread(1);
 }
+
+#include "pal_vita_files.h"
 
 char* SystemNative_GetCwd(char* buffer, int32_t length)
 {
@@ -100,7 +103,7 @@ intptr_t SystemNative_MksTemps(char* pattern, int32_t suffixLength)
     if (!path) return -1;
     int fd = mkstemps(path, suffixLength);
     if (fd >= 0 && path == local) strcpy(pattern, local + strlen("app0:/"));
-    return fd;
+    return TrackFile(fd, path);
 }
 
 int32_t SystemNative_GetSpaceInfoForMountPoint(const char* name, MountPointInformation* info)
@@ -182,7 +185,7 @@ intptr_t SystemNative_Open(const char* path, int32_t flags, int32_t mode)
     if (flags & PAL_O_SYNC) f |= O_SYNC;
     char local[VitaPathSize];
     const char* p = NativePath(path, local);
-    return p ? open(p, f, mode) : -1;
+    return p ? TrackFile(open(p, f, mode), p) : -1;
 }
 
 static void ConvertStat(const struct stat* s, FileStatus* output)
@@ -356,6 +359,7 @@ void SystemNative_SysLog(SysLogPriority priority, const char* message, const cha
 void VitaRemoveDescriptor(int fd);
 int32_t SystemNative_Close(intptr_t fd)
 {
+    ForgetFile(fd);
     IsPipe(fd, true);
     VitaRemoveDescriptor(fd);
     return close(fd);
@@ -438,7 +442,9 @@ int32_t SystemNative_Unlink(const char* path)
 {
     char local[VitaPathSize];
     const char* p = NativePath(path, local);
-    return p ? unlink(p) : -1;
+    if (!p || unlink(p)) return -1;
+    UpdatePaths(p, NULL);
+    return 0;
 }
 
 int32_t SystemNative_Rename(const char* oldPath, const char* newPath)
@@ -446,7 +452,9 @@ int32_t SystemNative_Rename(const char* oldPath, const char* newPath)
     char one[VitaPathSize], two[VitaPathSize];
     const char* from = NativePath(oldPath, one);
     const char* to = NativePath(newPath, two);
-    return from && to ? rename(from, to) : -1;
+    if (!from || !to || rename(from, to)) return -1;
+    UpdatePaths(from, to);
+    return 0;
 }
 
 int32_t SystemNative_MkDir(const char* path, int32_t mode)

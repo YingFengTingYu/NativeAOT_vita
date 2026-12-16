@@ -111,3 +111,7 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 运行 ./eng/zones.ps1、./eng/full-corelib.ps1、./eng/sdk-libs.ps1、./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime。激活后执行 dotnet run --project samples/Zones -c Release -p:VitaVerify=exit。未设置 TZ 时由 Vita RTC 的同一时刻 UTC 和本地刻度取得当前分钟偏移。未能读取时使用 UTC。设备偏移本身没有历史或夏令时规则，当前偏移改变后需要 TimeZoneInfo.ClearCachedData()。
 
 可在应用属性组开启 <VitaTimeZones>true</VitaTimeZones>。构建从按 SHA-256 固定的 PyPI tzdata 2026.2 读取 TZif 数据、zone.tab 和许可文件。独立 SDK 已包含它们，按需随应用安装到 app0:/usr/share/zoneinfo。支持 TimeZoneInfo.FindSystemTimeZoneById 和 TZ 环境变量。2026-12-17 00:16:51 Vita3K NAOT00026 核对实际设备偏移 UTC+08:00、上海 +8、纽约冬季 -5 和夏季 -4，以及 TZ=Asia/Shanghai 后的本地时间转换，返回 0。这项支持没有启用 ICU。
+
+## 同一进程的区域锁
+
+在上面的原生重建步骤后执行 dotnet run --project samples/Locks -c Release -p:VitaVerify=exit。Vita 在同一进程的 System.Native 层跟踪打开路径和字节范围，读锁可共享，写锁与重叠的其他句柄锁冲突。支持部分解锁、长度 0 到文件末尾、重命名后的路径跟随和关闭句柄释放。适用于通过 PAL 打开的常规文件，不能对外部进程、直接调用 VitaSDK 的 I/O 或不主动加锁的读写提供约束。文件名按 ASCII 大小写匹配，无法识别所有挂载别名。没有声称支持内核 flock 或完整 FileShare 语义。2026-12-17 00:19:31 Vita3K NAOT00027 双句柄验证相邻不冲突、区间冲突、切分后两边继续受保护、句柄关闭后重新加锁成功，返回 0。
