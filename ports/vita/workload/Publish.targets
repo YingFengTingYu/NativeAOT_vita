@@ -23,9 +23,17 @@
   </PropertyGroup>
   <Target Name="PrepareVitaLaunch" AfterTargets="Build" Condition="'$(OutputType)' == 'Exe'">
     <ItemGroup>
-      <_VitaSettings Include="VITA_RUNTIME=$(VitaRuntime);VITA_GC=$(VitaEnableGC);VITA_SEGMENT=$(VitaGcSegmentMiB);VITA_LIMIT=$(VitaGcHeapHardLimitMiB);VITA_ICON=$(VitaIcon);VITA_MANIFEST=$(IntermediateOutputPath)vita/assets.txt;VITA_INPUT=$(TargetPath);VITA_OUTPUT=$(IntermediateOutputPath)vita;VITA_PUBLISH=$(PublishDir);VITA_TITLE_ID=$(VitaTitleId);VITA_TITLE=$(VitaTitle);VITA_VERSION=$(VitaVersion)" />
+      <_VitaSettings Include="VITA_RUNTIME=$(VitaRuntime);VITA_GC=$(VitaEnableGC);VITA_SEGMENT=$(VitaGcSegmentMiB);VITA_LIMIT=$(VitaGcHeapHardLimitMiB);VITA_ICON=$(VitaIcon);VITA_MANIFEST=$(IntermediateOutputPath)vita/assets.txt;VITA_INPUT=$(TargetPath);VITA_REFS=$(IntermediateOutputPath)vita/runtime-references.txt;VITA_OUTPUT=$(IntermediateOutputPath)vita;VITA_PUBLISH=$(PublishDir);VITA_TITLE_ID=$(VitaTitleId);VITA_TITLE=$(VitaTitle);VITA_VERSION=$(VitaVersion)" />
     </ItemGroup>
     <MakeDir Directories="$(IntermediateOutputPath)vita" />
+    <!-- Use runtime assets selected by MSBuild, not NuGet's compile-only ref/ DLLs.
+         The manifest is rewritten on removal too. Never scan a stale bin directory. -->
+    <ItemGroup>
+      <_VitaDependency Include="@(ReferenceCopyLocalPaths)"
+                       Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' And '%(ReferenceCopyLocalPaths.Culture)' == '' And '%(ReferenceCopyLocalPaths.AssetType)' != 'native'" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)vita/runtime-references.txt" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="@(_VitaDependency->'%(FullPath)')" />
     <WriteLinesToFile File="$(IntermediateOutputPath)vita/assets.txt" Overwrite="true" WriteOnlyWhenDifferent="true"
                       Lines="@(VitaAsset->'%(FullPath)|%(PackagePath)|%(Identity)')" />
     <WriteLinesToFile File="$(IntermediateOutputPath)vita/run.env" Overwrite="true" WriteOnlyWhenDifferent="true"

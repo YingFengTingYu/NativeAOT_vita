@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-vita</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <VitaTitleId>NAOT00013</VitaTitleId>
+    <VitaTitle>NativeAOT References</VitaTitle>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Game/Game.csproj" />
+  </ItemGroup>
+</Project>

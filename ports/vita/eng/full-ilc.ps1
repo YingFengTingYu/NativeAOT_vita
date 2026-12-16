@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Assembly,
     [Parameter(Mandatory)][string]$Output,
     [string]$Sdk = "$PSScriptRoot/../artifacts/sdk/full",
+    [string]$ReferenceList,
     [int]$SegmentMiB = 4,
     [int]$HeapLimitMiB = 0
 )
@@ -22,8 +23,24 @@ $options = @("--runtimeopt:GCSegmentSize=$('{0:x}' -f ($SegmentMiB * 1MB))")
 if ($HeapLimitMiB) {
     $options += "--runtimeopt:GCHeapHardLimit=$('{0:x}' -f ($HeapLimitMiB * 1MB))"
 }
-$references = @(Get-ChildItem -LiteralPath $Sdk -Filter '*.dll' | ForEach-Object { "-r:$($_.FullName)" })
-& $ilc $Assembly @references @options `
+$inputs = [ordered]@{}
+function Add-VitaReference([string]$Path) {
+    $path = (Resolve-Path -LiteralPath $Path).Path
+    $id = [Reflection.AssemblyName]::GetAssemblyName($path).Name
+    if ($inputs.Contains($id) -and $inputs[$id] -ne $path) {
+        throw "Conflicting implementations of $id in $path and $($inputs[$id])"
+    }
+    $inputs[$id] = $path
+}
+Get-ChildItem -LiteralPath $Sdk -Filter '*.dll' | ForEach-Object { Add-VitaReference $_.FullName }
+if ($ReferenceList) {
+    foreach ($dependency in (Get-Content -LiteralPath $ReferenceList)) {
+        if ($dependency) { Add-VitaReference $dependency }
+    }
+}
+# A response file keeps large dependency graphs below the Windows command line limit.
+$inputs.Values | ForEach-Object { '"-r:' + $_ + '"' } | Set-Content -LiteralPath "$Output.rsp" -Encoding utf8NoBOM
+& $ilc $Assembly "@$Output.rsp" @options `
     --targetos vita --targetarch arm "--jitpath:$jit" --codegenopt:VitaLoopGcPolls=1 --Os --directpinvoke System.Native `
     --directpinvoke __Internal --noinlinetls --generateunmanagedentrypoints:System.Private.CoreLib,HIDDEN `
     --initassembly:System.Private.CoreLib --initassembly:System.Private.TypeLoader `
