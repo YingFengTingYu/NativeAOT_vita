@@ -17,3 +17,14 @@ dotnet publish Hello -c Release
 系统模式仅管理 11.0.100 功能带的 Vita 清单、两个包和独立工作负载登记。MSI 安装写入 HKLM 的 Standalone/x64/11.0.100/vita，文件版写入 InstalledWorkloads/vita。安装程序保留 SDK 的原始安装类型。请用配套脚本更新和移除，保持游戏项目使用 11.0.101。独立的文件版 SDK 也可用 `-DotNetRoot <目录>`。安装时同卷暂存后依次移入，失败则按相反次序回滚，拒绝覆盖其他安装器登记的 Vita。
 
 在干净终端运行 `./tests/global.ps1`。已在包含空格的全新文件版 .NET 副本验证安装、拒绝错误 ZIP、识别 workload、生成模板、配置 32 MiB 原生堆发布 Hello.vpk 和卸载，全程无需 activate.ps1。尚未在管理员会话执行 MSI 登记，也未验证远程发布下载。
+
+## 2026-12-17 本地交付验证
+
+从 6626db49637 执行 `./eng/bundle.ps1`。本次产物 ZIP 的 SHA-256 为 `F4CD4EBDE37E2706D0735D66D31AB6F2F7CFACA4B5E04A95B87B2F41E6777E99`，install-vita.ps1 为 `46F33D08B63B944DAD9AD2321C14E03B4976CC609503EA362EF34E3AAF3AFA61`。重打包会产生新的时间戳、摘要和安装器，应一起替换。
+
+```powershell
+./tests/global.ps1
+./tests/bundle.ps1 -EmulatorArchive .tools/vita3k/nightly.zip -EmulatorSha256 ed74303d789199909cfaef778e85c0994dbe506415d15bfbd2eb62a666d91399
+```
+
+文件版全局安装、损坏文件拒绝、模板、Hello 发布及卸载均通过。01:44:23 完成独立 ZIP 安装回归，23 次 Vita3K 安装与运行断言通过，多项目与传递 NuGet、net11.0 和 netstandard2.1 实现程序集均通过。日志仍有 VitaSDK 静态链接的枚举宽度告警和部分标准库的 IL2026 裁剪告警。未公开上传产物，未修改系统 MSI 注册。
