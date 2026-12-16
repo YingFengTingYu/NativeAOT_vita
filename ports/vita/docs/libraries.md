@@ -125,3 +125,7 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 在 ports/vita 执行 ./eng/system-native.ps1、./eng/full-runtime.ps1 -ReuseRuntime、. ./activate.ps1 和 dotnet run --project samples/Views -c Release -p:VitaVerify=exit。2026-12-17 00:36:25，Vita3K NAOT00031 从 4109 字节处读取 7919 字节并逐字节比较，在偏移 8195 的私有视图上写入、Flush、重新读回，再比较整个原文件，均符合预期，返回 0。
 
 Vita 没有按需分页的文件 mmap。MemoryMappedFile 对常规文件的 Read 和 CopyOnWrite 视图在创建时复制这段内容，销毁后释放内存块。按视图长度计入原生内存预算。读取大资源请使用小视图或流。其他句柄事后修改文件不会更新已有视图，没有内核只读保护、共享写入、具名映射或执行权限。
+
+## 联网 DNS 探针
+
+在可联网的测试环境单独执行 dotnet run --project samples/DnsProbe -c Release -p:VitaVerify=exit。此示例主动查询 example.com，不在离线套件里运行。2026-12-17 00:26:52，Vita3K NAOT00030 的 Dns.GetHostAddressesAsync 在超时前返回 IPv4 地址 198.18.0.94，验证地址族和非空结果后退出 0。该地址可能来自本地代理。这里只验证了当前网络环境的名字解析，不能由此推断公共服务器直连、IPv6 或公开 HTTPS 的证书信任。
