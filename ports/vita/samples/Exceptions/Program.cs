@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 
 static class Program
 {
@@ -23,6 +24,12 @@ static class Program
 
     static int Main()
     {
+        // This takes the Unix module lookup path with an instruction address.
+        var captured = new InvalidOperationException("captured");
+        ExceptionDispatchInfo.SetCurrentStackTrace(captured);
+        try { throw captured; }
+        catch (InvalidOperationException e) when (ReferenceEquals(e, captured)) { }
+
         try { Throw(); }
         catch (InvalidOperationException e) when (e.Message == "vita")
         {

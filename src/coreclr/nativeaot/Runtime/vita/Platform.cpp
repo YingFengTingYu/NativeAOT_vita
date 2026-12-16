@@ -46,7 +46,9 @@ HANDLE PalGetModuleHandleFromPointer(void* pointer, bool pinModule)
 int32_t PalGetModuleFileName(const TCHAR** path, HANDLE module)
 {
     *path = nullptr;
-    if (module != image.segments[0].vaddr)
+    // Unix RuntimeAugments passes the instruction pointer itself, just
+    // like dladdr. Other native callers may pass the image base instead.
+    if (!PalGetModuleHandleFromPointer(module))
         return 0;
     if (!memchr(image.path, 0, sizeof(image.path)))
         return 0;

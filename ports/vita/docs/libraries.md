@@ -63,3 +63,7 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 首次创建 TLS 服务端上下文时遇到 PersistedFiles_NoHomeDirectory。SDK 自动将经验证的 VitaTitleId 编入应用。Vita 没有 Unix 账户数据库，本地用户的主目录映射为 /ux0:/data/<VitaTitleId>，供用户数据和证书存储使用。相同 ID 共享路径，这个约定没有提供权限隔离。GetFolderPath 的目录存在性检查经新接入的 newlib access 处理。应用可以用 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.Create) 获取并创建目录。
 
 ./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime 后重新运行 Files。2026-12-16 23:36:32 Vita3K NAOT00015 核对目录为 /ux0:/data/NAOT00015，并在其中完成文件往返与清理，返回 0。
+
+## Unix 指令地址查询
+
+2026-12-16 起初 HTTPS 的受信请求成功，但不受信连接抛出 ArgumentNullException(bytes)。从异常保存的 ARM 指令地址做 addr2line 还原，定位到 ExceptionDispatchInfo.SetCurrentStackTrace → StackFrame → RuntimeAugments.TryGetFullPathToApplicationModule。Unix 端的 RhGetModuleFileName 传入指令指针，旧 Vita 实现只接受模块基址。现按内核返回的已加载段范围匹配。23:38:53 同一程序在未信任 CA 时获得预期 AuthenticationException，托管入口返回 0。最小独立回归在 samples/Exceptions，以 SetCurrentStackTrace 记录异常后重新抛出并核对实例。仍未开启带符号的完整堆栈跟踪。
