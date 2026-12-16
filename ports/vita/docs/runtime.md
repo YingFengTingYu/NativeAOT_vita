@@ -116,3 +116,7 @@ VitaEnableGC 当前是实验选项。仅测试单线程、局部变量持有的�
 ### ARM EHABI
 
 ./eng/unwind.ps1 使用固定源码内的 LLVM libunwind bare-metal ARM EHABI 模式、上游 UnixNativeCodeManager 和 UnwindHelpers。VitaSDK 的 libgcc 和 LLVM 同时提供 _Unwind_Resume 等符号。先对自带 LLVM 和使用它的代码管理模块做部分链接，再按上游 Full/CMakeLists.txt 的做法，仅将 LLVM 对象提供的符号改为局部可见。重复定义已消除，RhRegisterOSModule 已解析。展开行为还需实际 throw/catch 验证。
+
+### 首批 System.Native 依赖
+
+运行 ./eng/system-native.ps1。2026-12-16 从 System.Private.CoreLib 的 List<byte[]> 样例提取到的 26 个 SystemNative_* 符号已全部由 Vita 实现提供，最终链接尚缺 10 个运行时入口。时钟按 Unix Stopwatch 的纳秒约定转换。只接受匿名私有可读写映射，文件映射与不可提供的保护模式返回 ENOTSUP。低级监视器使用内核互斥量和条件变量，地址等待使用逐等待者信号量。符号覆盖不代表所有等待路径均已在竞争条件下验证。
