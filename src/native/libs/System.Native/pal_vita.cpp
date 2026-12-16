@@ -11,13 +11,18 @@
 #include <stdio.h>
 #include <sys/time.h>
 
-uint64_t minipal_get_system_time()
+extern "C" int64_t SystemNative_GetSystemTimeAsTicks()
 {
     timeval tv;
     if (gettimeofday(&tv, nullptr) != 0)
         abort();
+    return static_cast<int64_t>(tv.tv_sec) * 10000000LL + tv.tv_usec * 10;
+}
+
+uint64_t minipal_get_system_time()
+{
     // Unix epoch to Windows FILETIME in 100 ns units.
-    return (static_cast<uint64_t>(tv.tv_sec) + 11644473600ULL) * 10000000ULL + tv.tv_usec * 10;
+    return SystemNative_GetSystemTimeAsTicks() + 116444736000000000LL;
 }
 
 void minipal_get_non_cryptographically_secure_random_bytes(uint8_t* buffer, int32_t size)

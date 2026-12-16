@@ -25,3 +25,9 @@
 2026-12-16 执行 ./eng/full-runtime.ps1 后点载环境，运行 dotnet run --project samples/ConcurrentGC -c Release -p:VitaVerify=exit。NAOT00011 工作线程在不分配、不主动让出、不调用其他函数的循环内递增计数，只有该线程持有一个有标记的数组。主线程发起 12 次 GC.Collect，每次检查循环是否继续推进，最后核对回收次数、数组内容及 Join。Vita3K 4661-1cc3d4b1a 显示 ConcurrentGC 12 collections completed，managed-exit 0，进程退出 0。
 
 Vita 用户态没有任意暂停线程并改写寄存器的公共接口。保留 ARM 运行时布局，挂起时等托管回边和模式切换检查点。挂起方读取转换帧使用 acquire，ARM 模式切换在公布寄存器、清除帧后检查挂起标志和恢复执行时建立内存顺序。此处测试的是多线程下的阻塞式回收，后台 GC 仍关闭。
+
+## 线程池和异步操作
+
+2026-12-16 把测试扩至异步续体后首次链接缺 SystemNative_GetSystemTimeAsTicks。按 pal_datetime.c 的 Unix 纪元 100 纳秒语义接入 gettimeofday，minipal 的 FILETIME 单独加纪元偏移。运行 ./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime，点载环境后再次执行 dotnet run --project samples/Threads -c Release -p:VitaVerify=exit。
+
+22:43:42 的 Vita3K 日志记录 main=1073741829、worker=1073741879、queue=1073741885、task=1073741897。ThreadPool.QueueUserWorkItem 和 Task.Run 都先到达各自的门闩，主线程检查两个不同的内核线程 ID 和 IsThreadPoolThread 后做 GC，再同时放行，因此不能靠主线程等待时内联执行通过。还验证 ThreadStatic、AsyncLocal、Task.Delay、await、返回值和异常还原，managed-exit 0，进程退出 0。该版本模拟器提示 sceKernelGetCpuId 未实现，测试按线程 ID 判断，不推断核分布。
