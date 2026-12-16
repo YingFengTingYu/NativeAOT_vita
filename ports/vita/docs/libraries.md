@@ -79,3 +79,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 额外把普通 net11.0 类库 Levels 作为 Game 的项目引用后，空缓存还原出现 NU1101。触发它的是普通 SDK 的传递框架探测，即使类库完全不使用 WindowsDesktop 或 AspNetCore 也会请求两个引用包。私有 CLI 现在从宿主 SDK 复制已安装的对应 11.0.1 引用包，仍然只让应用实际引用的运行库实现进入 ILC。未引入桌面或 ASP.NET 运行时。
 
 2026-12-16 23:46:29 多项目扩展复现通过。调用链为 App → Game → Levels 和 Game → Rules → Bonus，其中 Levels 使用 LINQ to XML、源生成正则、BinaryPrimitives 和 Vector2 读取关卡编号。空包缓存、专用本地包源和带空格路径下 dotnet publish 成功，随后 Vita3K NAOT00013 返回 0。保留 TypeDescriptor 的 IL2026 裁剪警告，不覆盖 COM。复验可执行 ./tests/references.ps1 -Emulator。
+
+## 最终复验
+
+2026-12-16 运行 ./eng/setup.ps1、./eng/bundle.ps1，再按[独立安装验证](bundle.md)运行附带模拟器参数的 ./tests/bundle.ps1。全新的 CLI 和缓存通过 14 个 Vita3K 测试。tests/references.ps1 同时核对 project.assets.json 的 ref 和 lib 条目及 ILC 清单。样例参数 37 和 293 分别得到 42 和 298，覆盖多字节转换。使用本机 WindEngine 包的附加测试另在源码 SDK 通过。原有 9 个 Vita3K 应用、资源、2,310 个导入和 4,542 项 ABI 断言通过。当前 FullHeap 在两个装载地址各运行 132 次数组分配辅助调用。
+
+保留三种警告供定位。测试夹具 Rules 同时打包编译引用和实现，NuGet 对自动生成的 nuspec 缺少显式 references 组发出 NU5131。实际使用的两个文件和两种资产选择都有断言。XML 依赖经 TypeDescriptor 触及 COM 类型描述器，ILC 发出 IL2026，当前只覆盖样例中的 XML 路径。链接仍有 CLR 内部和 VitaSDK 枚举宽度不同的警告。尚未穷举标准库或 NuGet 包，未提供通用动态代码、桌面原生依赖、IPv6、互联网 TLS 信任配置或完整引擎后端。

@@ -74,3 +74,32 @@ foreach ($name in 'Threads','ConcurrentGC','ThreadStress') {
 - ConcurrentGC.vpk 727F30521C5547AC5230013E12FD17ACEE74C3567DFAEE893182414F6BCA865B
 - ThreadStress.vpk 6B4F12CA00BC6CE250BB5FBBB218C6A1194D4A848B6D8A3D731648AF119F8542
 - Hello.vpk D45E3D82783E5F14BD5B019B3D3E734656FAD3906F03DB3F43A203BD6BC33404
+
+## 2026-12-16 多项目与标准库构建
+
+使用本节末尾的校验值区分同名开发包。完成源码构建后执行上面的维护者复验命令。模拟器参数沿用上面的存档和哈希。源码工作区另外运行 ./tests/vita3k.ps1、./tests/assets.ps1、./tests/sdk-abi.ps1、./tests/sdk-link.ps1 和 ./tests/full.ps1 -ReuseRuntime。测试用到的工作负载安装在私有 CLI 中，未向外部分发。
+
+普通发布使用以下命令。每次发布检查 ARM 指令，另用 arm-vita-eabi-nm 检查对应 ELF 不含 __wrap___managed__Main 或 __wrap_sceDisplaySetFrameBuf。逐项核对 VPK 中的 eboot.bin 哈希与链接后生成的文件一致，SFO、图标和 LiveArea 模板非空。这些普通 VPK 与 VitaVerify 在 obj 下生成的诊断包有不同的哈希。
+
+```powershell
+. ./activate.ps1
+foreach ($name in 'Hello','Files','Json','Http','Sockets','Compression','Crypto','Https') {
+    dotnet publish "./samples/$name" -c Release -o ./artifacts/publish
+    Get-FileHash "./artifacts/publish/$name.vpk"
+}
+Get-FileHash ./artifacts/dist/*.zip
+```
+
+| 文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| NativeAOT_vita-11.0.1-dev.1-win-x64.zip | 142547827 | D65FBC5C0D6F900ADA32BB305E455D4CE16E13824855B0071608CF87B973B71A |
+| Hello.vpk | 514830 | C69E145CB545DEBEEAF8F8E55EED493E5E1F1DC11BAA673D6462EF05C0B76046 |
+| Files.vpk | 934701 | 4E551C72A18E61578A44790B5928956963344AD9BD83EA4F8FD2B41FB0EC1A9D |
+| Json.vpk | 2551874 | 7D47753D81786E2D15A8270238C62B1C0BA1CCD62E6F3BBFA63A2A29C2E35771 |
+| Http.vpk | 5021152 | 33D8579E03F68EFCE405DD1800C735D876FFEF167C0E8130A8B428FAEB3EA0F4 |
+| Sockets.vpk | 1161056 | 910ACE10BEF3B63E87D825205EAACE91EFF554B0701DE20FFC5F663635284474 |
+| Compression.vpk | 3463962 | 68C767E3C0973114916CEF3BBB0013DD5E2C0595C577060C64B92D3299EBEDC5 |
+| Crypto.vpk | 2828837 | 5734B6EE56CC740EBA13FFA6E3327D2AE0C0E77FA2ADDF641D3FFCE038BCD4EA |
+| Https.vpk | 5105423 | A6F20609191BC02CD313F5011A3F65A2F45E0BD1081360E31492517B611B9A71 |
+
+本次 ZIP 的 287 个清单文件通过安装校验。另将两份打包生成的 NuGet 包之外的 285 个文件与源码目录或编译产物逐项核对 SHA-256。独立 CLI 在仓库外含空格的路径使用全新缓存创建两文件项目，正常发布成功。便携 Vita3K 共验证 14 个不同 ID。Hello 显示帧为 52ce8745，Devices、HeapLimit、Threads、ConcurrentGC、ThreadStress、Json、Files、Sockets、Http、Crypto、Https、Compression 和跨项目 App 均返回 0。HTTPS 负例单独确认 PartialChain。普通 VPK 不带验证代码，客体退出码来自相同源码的独立验证构建。尚未在真机上运行。
