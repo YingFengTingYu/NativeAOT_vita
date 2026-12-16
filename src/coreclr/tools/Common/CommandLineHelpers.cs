@@ -25,7 +25,7 @@ namespace System.CommandLine
     {
         public const string DefaultSystemModule = "System.Private.CoreLib";
 
-        public static string[] ValidOS { get; } = ["windows", "linux", "freebsd", "openbsd", "osx", "maccatalyst", "ios", "iossimulator", "tvos", "tvossimulator", "android", "browser", "wasi"];
+        public static string[] ValidOS { get; } = ["windows", "linux", "freebsd", "openbsd", "osx", "maccatalyst", "ios", "iossimulator", "tvos", "tvossimulator", "android", "browser", "wasi", "vita"];
         public static string[] ValidArchitectures { get; } = ["arm", "armel", "arm64", "x86", "x64", "riscv64", "loongarch64", "wasm"];
 
         public static Dictionary<string, string> BuildPathDictionary(IReadOnlyList<Token> tokens, bool strict)
@@ -89,6 +89,7 @@ namespace System.CommandLine
                 "tvos" => TargetOS.tvOS,
                 "browser" => TargetOS.Browser,
                 "wasi" => TargetOS.Wasi,
+                "vita" => TargetOS.Vita,
                 _ => throw new CommandLineException($"Target OS '{token}' is not supported")
             };
         }
@@ -132,6 +133,9 @@ namespace System.CommandLine
 
             TargetArchitecture targetArchitecture = GetTargetArchitecture(targetArchitectureToken);
             TargetOS targetOS = GetTargetOS(targetOSToken);
+            if (targetOS == TargetOS.Vita && targetArchitectureToken != "arm")
+                throw new CommandLineException("Vita requires --targetarch arm (ARMv7-A hard-float).");
+
             TargetAbi targetAbi = (targetOSToken, targetArchitectureToken) switch
             {
                 (_, "armel") => TargetAbi.NativeAotArmel,

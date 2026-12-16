@@ -18,6 +18,7 @@ namespace ILCompiler.ObjectWriter
         public const uint Tag_ARM_ISA_use = 8;
         public const uint Tag_THUMB_ISA_use = 9;
         public const uint Tag_FP_arch = 10;
+        public const uint Tag_Advanced_SIMD_arch = 12;
         public const uint Tag_ABI_PCS_R9_use = 14;
         public const uint Tag_ABI_PCS_RW_data = 15;
         public const uint Tag_ABI_PCS_RO_data = 16;

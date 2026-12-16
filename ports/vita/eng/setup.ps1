@@ -1,4 +1,4 @@
-#requires -Version 7.2
+#requires -Version 7.3
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $tools = Join-Path $root .tools
@@ -46,3 +46,12 @@ if ($LASTEXITCODE) { throw 'ILCompiler extraction failed' }
 if ($LASTEXITCODE) { throw 'ILCompiler failed' }
 & "$tools/vitasdk/bin/arm-vita-eabi-gcc.exe" -dumpfullversion
 if ($LASTEXITCODE) { throw 'Vita GCC failed' }
+
+Push-Location "$root/../.."
+try {
+    dotnet build src/coreclr/tools/aot/ILCompiler/ILCompiler.csproj -c Release `
+        "-p:CoreCLRArtifactsPath=$tools/ilc/tools"
+    if ($LASTEXITCODE) { throw 'Vita ILC build failed' }
+} finally {
+    Pop-Location
+}

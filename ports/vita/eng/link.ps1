@@ -5,9 +5,9 @@ $PSNativeCommandUseErrorActionPreference = $true
 . "$PSScriptRoot/arm.ps1"
 $root = Split-Path $PSScriptRoot
 $base = "$Output/$Name"
-ConvertTo-VitaObject "$base.o" "$base.arm.o"
+Assert-VitaObject "$base.o"
 arm-vita-eabi-gcc @cpu -Wall -Werror -O2 -ffunction-sections -fdata-sections `
-    "$root/src/native/startup.c" "$root/src/native/divide.c" "$base.arm.o" `
+    "$root/src/native/startup.c" "$root/src/native/divide.c" "$base.o" `
     '-Wl,-q,-z,nocopyreloc,--gc-sections,-z,noexecstack' -lSceDisplay_stub -lSceCtrl_stub -o "$base.elf"
 Assert-VitaInstructions "$base.elf"
 vita-elf-create "$base.elf" "$base.velf"

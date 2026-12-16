@@ -344,6 +344,8 @@ namespace ILCompiler.ObjectWriter
                 // create thunks in the .text.thunk section that contain BL.W jumps to the external
                 // code. Our MOVW/MOVT relocations are then redirected to point to those thunks.
                 SectionWriter thunkSectionWriter = GetOrCreateSection(ArmTextThunkSection);
+                if (_nodeFactory.Target.OperatingSystem == TargetOS.Vita)
+                    UpdateSectionAlignment(thunkSectionIndex, 4);
                 Span<byte> relocationEntry = stackalloc byte[8];
                 var relocationStream = new MemoryStream(8 * undefinedSymbols.Count);
                 _sections[thunkSectionWriter.SectionIndex].RelocationStream = relocationStream;
@@ -624,13 +626,21 @@ namespace ILCompiler.ObjectWriter
                 EabiAttributesBuilder attributesBuilder = new EabiAttributesBuilder(sectionWriter);
                 attributesBuilder.StartSection("aeabi");
                 attributesBuilder.WriteAttribute(Tag_conformance, "2.09");
-                attributesBuilder.WriteAttribute(Tag_CPU_name, "arm7tdmi");
-                attributesBuilder.WriteAttribute(Tag_CPU_arch, 2); // Arm v4T / Arm7TDMI
-                attributesBuilder.WriteAttribute(Tag_ARM_ISA_use, 1); // Yes
-                attributesBuilder.WriteAttribute(Tag_THUMB_ISA_use, 3); // Yes, determined by Tag_CPU_arch / Tag_CPU_arch_profile
+                bool vita = _nodeFactory.Target.OperatingSystem == TargetOS.Vita;
+                attributesBuilder.WriteAttribute(Tag_CPU_name, vita ? "cortex-a9" : "arm7tdmi");
+                attributesBuilder.WriteAttribute(Tag_CPU_arch, vita ? 10ul : 2ul);
+                if (vita)
+                    attributesBuilder.WriteAttribute(Tag_CPU_arch_profile, 65); // A
+                attributesBuilder.WriteAttribute(Tag_ARM_ISA_use, 1);
+                attributesBuilder.WriteAttribute(Tag_THUMB_ISA_use, vita ? 2ul : 3ul);
+                if (vita)
+                {
+                    attributesBuilder.WriteAttribute(Tag_FP_arch, 3); // VFPv3
+                    attributesBuilder.WriteAttribute(Tag_Advanced_SIMD_arch, 1); // NEONv1
+                }
                 attributesBuilder.WriteAttribute(Tag_ABI_PCS_R9_use, 0); // R9 is callee-saved register
-                attributesBuilder.WriteAttribute(Tag_ABI_PCS_RW_data, 1); // PC-relative
-                attributesBuilder.WriteAttribute(Tag_ABI_PCS_RO_data, 1); // PC-relative
+                attributesBuilder.WriteAttribute(Tag_ABI_PCS_RW_data, vita ? 0ul : 1ul);
+                attributesBuilder.WriteAttribute(Tag_ABI_PCS_RO_data, vita ? 0ul : 1ul);
                 attributesBuilder.WriteAttribute(Tag_ABI_PCS_GOT_use, 2); // indirect
                 attributesBuilder.WriteAttribute(Tag_ABI_FP_denormal, 1);
                 attributesBuilder.WriteAttribute(Tag_ABI_FP_exceptions, 0); // Unused

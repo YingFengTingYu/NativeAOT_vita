@@ -45,9 +45,10 @@ namespace ILCompiler.ObjectWriter
 
             _sectionWriter.WriteUtf8String(vendor);
 
+            // Tag_File is included in the subsection size (AAELF32).
+            _subsectionSizePosition = _sectionWriter.Position;
             _sectionWriter.WriteByte((byte)Tag_File);
 
-            _subsectionSizePosition = _sectionWriter.Position;
             _subsectionSize = new byte[4];
             _sectionWriter.EmitData(_subsectionSize);
         }

@@ -25,7 +25,8 @@ namespace Internal.TypeSystem
         OpenBSD,
         SunOS,
         Browser,
-        Wasi
+        Wasi,
+        Vita
     }
 
     public enum TargetAbi

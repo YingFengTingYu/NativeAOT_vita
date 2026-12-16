@@ -4838,7 +4838,10 @@ namespace Internal.JitInterface
                     break;
             }
 
-            if (targetArchitecture == TargetArchitecture.ARM && !_compilation.TypeSystemContext.Target.IsWindows)
+            // VitaSDK emits SCE load-time relocations for Thumb MOVW/MOVT ABS,
+            // but vita-elf-create rejects R_ARM_THM_MOVW_PREL_NC (49).
+            if (targetArchitecture == TargetArchitecture.ARM &&
+                _compilation.TypeSystemContext.Target.OperatingSystem is not (TargetOS.Windows or TargetOS.Vita))
                 flags.Set(CorJitFlag.CORJIT_FLAG_RELATIVE_CODE_RELOCS);
 
             if (targetArchitecture == TargetArchitecture.RiscV64)

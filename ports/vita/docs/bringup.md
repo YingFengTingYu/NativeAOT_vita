@@ -1,8 +1,8 @@
 # Hello 验证记录
 
-## ARM32 编译
+## 初始 ARM32 编译（历史复现，仅原型）
 
-2026-12-16，Windows x64，PowerShell 7.7。运行 `./eng/setup.ps1` 和 `./eng/compile.ps1`。后者依照上游 [Test.CoreLib](https://github.com/dotnet/runtime/tree/ee358105ac01d75539f3b08a5afd8230664af4ff/src/coreclr/nativeaot/Test.CoreLib) 的自定义 system module 方式，生成 `artifacts/probe/Hello.o`。项目中没有引用 Linux ARM 的程序集或静态库。宿主 ILC 用 `--targetos linux` 选择 ARM ELF 写入器和 Unix 调用约定，`--targetarch arm` 选择 hard-float，未引入 Linux 系统调用。ILC 尚无 Vita OS 枚举。
+2026-12-16，Windows x64，PowerShell 7.7。运行 `./eng/setup.ps1` 和 `./eng/compile.ps1`。后者依照上游 [Test.CoreLib](https://github.com/dotnet/runtime/tree/ee358105ac01d75539f3b08a5afd8230664af4ff/src/coreclr/nativeaot/Test.CoreLib) 的自定义 system module 方式，生成 `artifacts/probe/Hello.o`。项目中没有引用 Linux ARM 的程序集或静态库。宿主 ILC 用 `--targetos linux` 选择 ARM ELF 写入器和 Unix 调用约定，`--targetarch arm` 选择 hard-float，未引入 Linux 系统调用。该阶段 ILC 尚无 Vita OS 枚举。
 
 ```powershell
 $bin = '.tools/vitasdk/bin'
@@ -32,3 +32,11 @@ eng/arm.ps1 仅接受固定 ILC 的原始 hard-float 属性序列，修正 Tag_F
 ```
 
 Hello 的 C# 代码负责绘制、提交帧缓冲、等待垂直同步和检测 START。VitaSDK 入口负责分配 2 MiB CDRAM、调用 __managed__Main 和核对单线程正反转换。C# 入口链接成功。按 vita.toolchain.cmake 保留 -Wl,-q 后，原版 11.0.1 ILC 在 vita-elf-create 报 Invalid relocation type 49，指向 R_ARM_THM_MOVW_PREL_NC/MOVT_PREL。省略 -q 会丢掉装载时所需的重定位，不能算通过。
+
+## 源码 ILC 解决类型 49
+
+使用上游 81b3306 的源码和 11.0.1 的宿主 ARM JIT。git diff v11.0.1 81b3306 -- src/coreclr/inc/jiteeversionguid.h src/coreclr/inc/corinfo.h src/coreclr/tools/Common/JitInterface/CorInfoTypes.cs 为空。
+
+`./eng/setup.ps1` 从源码构建 ILC，`./eng/compile.ps1` 改用 `--targetos vita --targetarch arm`。仅对 Vita 禁用 CORJIT_FLAG_RELATIVE_CODE_RELOCS，交给 JIT 生成绝对 MOVW/MOVT，保留 -Wl,-q。ELF 写入器直接生成 v7-A、Thumb-2、VFPv3、NEONv1 和 VFP registers，修正 Tag_File 长度。已移除原型的 objcopy 属性替换。armel 负例在 ILC 目标解析阶段被拒绝。
+
+`./eng/link.ps1` 通过。readelf -rW 可见 R_ARM_THM_MOVW_ABS_NC / MOVT_ABS，vita-elf-create 生成类型 0xfe04 且包含 .sce.rel 的 VELF，vita-make-fself -s 生成 eboot.bin。软件除法检查再次通过。此时尚未验证系统装载。
