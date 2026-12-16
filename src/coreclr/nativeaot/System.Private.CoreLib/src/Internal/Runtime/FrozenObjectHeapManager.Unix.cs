@@ -13,7 +13,13 @@ namespace Internal.Runtime
             return (void*)Interop.Sys.MMap(
                 0,
                 size,
+#if TARGET_VITA
+                // Vita reservations are backed RAM. Request real read/write memory
+                // upfront rather than relying on a virtual-only reservation.
+                Interop.Sys.MemoryMappedProtections.PROT_READ | Interop.Sys.MemoryMappedProtections.PROT_WRITE,
+#else
                 Interop.Sys.MemoryMappedProtections.PROT_NONE,
+#endif
                 Interop.Sys.MemoryMappedFlags.MAP_PRIVATE | Interop.Sys.MemoryMappedFlags.MAP_ANONYMOUS,
                 -1,
                 0);

@@ -10,7 +10,7 @@ if (!$SkipBuild) {
     Push-Location $repo
     try {
         dotnet build src/coreclr/nativeaot/System.Private.Reflection.Execution/src/System.Private.Reflection.Execution.csproj `
-            -c Release -p:TargetOS=linux -p:TargetArchitecture=arm -p:EnablePackageValidation=false `
+            -c Release -p:TargetOS=linux -p:TargetArchitecture=arm -p:VitaNativeAot=true -p:EnablePackageValidation=false `
             "-p:IntermediatesDir=$build/obj" "-p:RuntimeBinDir=$build/bin/"
     } finally { Pop-Location }
 }

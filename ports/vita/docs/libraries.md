@@ -15,3 +15,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 ## 传递依赖
 
 执行 ./tests/references.ps1 -Emulator。脚本在仓库外含空格的空目录、全新 NuGet 缓存，从源码打包两个普通 net11.0 类库，使用专用本地源还原 net11.0-vita 应用。App → Game 为 ProjectReference，Game → Rules → Bonus 为包依赖。核对三个运行时实现、普通 dotnet publish 和带验证的 dotnet run。2026-12-16 23:07 在 Vita3K 通过，NAOT00013 返回 0。复验当前版本请用脚本准备测试包，不要直接发布没有测试源的 App。
+
+## 源生成 JSON、LINQ 与冻结对象堆
+
+运行 ./eng/full-corelib.ps1、./eng/sdk-libs.ps1、./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime，激活后执行 dotnet run --project samples/Json -c Release -p:VitaVerify=exit。第一次链接缺少加载器接口。静态 Vita 映像对动态加载显式返回 ENOTSUP 和线程本地错误。首次启动在 FrozenObjectSegment 构造函数遇到内存不足，Vita 不支持 Unix 的 PROT_NONE 预留。Vita CoreLib 现直接申请可读写的内存块，以 256 KiB 为初始段，仍以 64 KiB 递增使用。此处未放宽其他调用者的保护要求。
+
+第二次启动报告 Reflection_InsufficientMetadata_EdbNeeded，缺少 JsonDerivedTypeAttribute[]。启用 ILC --scanreflection 并使用 JSON 源生成上下文。2026-12-16 23:08:47，Vita3K NAOT00014 通过中文字符串与数组的 JSON 序列化、反序列化、LINQ 求和和 JsonDocument 字段检查，managed-exit 0。不启用基于反射的默认 JSON 序列化器。静态发布禁用动态启动挂钩。

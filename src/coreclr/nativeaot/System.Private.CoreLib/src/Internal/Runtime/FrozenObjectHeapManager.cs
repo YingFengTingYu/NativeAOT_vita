@@ -1,4 +1,4 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
@@ -20,7 +20,11 @@ namespace Internal.Runtime
         private FrozenObjectSegment m_CurrentSegment;
 
         // Default size to reserve for a frozen segment
+#if TARGET_VITA
+        private const nuint FOH_SEGMENT_DEFAULT_SIZE = 256 * 1024;
+#else
         private const nuint FOH_SEGMENT_DEFAULT_SIZE = 4 * 1024 * 1024;
+#endif
         // Size to commit on demand in that reserved space
         private const nuint FOH_COMMIT_SIZE = 64 * 1024;
 
