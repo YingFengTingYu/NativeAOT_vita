@@ -107,7 +107,7 @@ void SystemNative_LowLevelMonitor_Signal_Release(LowLevelMonitor* monitor)
     SystemNative_LowLevelMonitor_Release(monitor);
 }
 
-void SystemNative_LowLevelFutex_WaitOnAddress(int32_t* address, int32_t comparand)
+static int32_t WaitOnAddress(int32_t* address, int32_t comparand, int32_t milliseconds)
 {
     Waiter waiter = {address, sceKernelCreateSema("AOT.futex", 0, 0, 1, nullptr), nullptr};
     Check(waiter.semaphore);
@@ -121,9 +121,53 @@ void SystemNative_LowLevelFutex_WaitOnAddress(int32_t* address, int32_t comparan
             waiters = &waiter;
         }
     }
+    int32_t signalled = 1;
     if (wait)
-        Check(sceKernelWaitSema(waiter.semaphore, 1, nullptr));
+    {
+        int result;
+        do
+        {
+            int32_t chunk = milliseconds > 1000000 ? 1000000 : milliseconds;
+            unsigned us = chunk > 0 ? static_cast<unsigned>(chunk) * 1000 : 0;
+            result = sceKernelWaitSema(waiter.semaphore, 1, milliseconds < 0 ? nullptr : &us);
+            if (result >= 0)
+                break;
+            if (milliseconds < 0 || result != static_cast<int>(SCE_KERNEL_ERROR_WAIT_TIMEOUT))
+                abort();
+            milliseconds -= chunk;
+        } while (milliseconds);
+
+        // A wake can claim the waiter while the timeout is returning. Only
+        // report timeout when we actually unlinked it. Synchronize even the
+        // successful path with the signal operation before deleting the UID.
+        LockWaiters guard;
+        if (result < 0)
+        {
+            for (Waiter** link = &waiters; *link; link = &(*link)->next)
+            {
+                if (*link == &waiter)
+                {
+                    *link = waiter.next;
+                    signalled = 0;
+                    break;
+                }
+            }
+        }
+    }
     Check(sceKernelDeleteSema(waiter.semaphore));
+    return signalled;
+}
+
+void SystemNative_LowLevelFutex_WaitOnAddress(int32_t* address, int32_t comparand)
+{
+    WaitOnAddress(address, comparand, -1);
+}
+
+int32_t SystemNative_LowLevelFutex_WaitOnAddressTimeout(int32_t* address, int32_t comparand, int32_t milliseconds)
+{
+    if (milliseconds < 0)
+        abort();
+    return WaitOnAddress(address, comparand, milliseconds);
 }
 
 void SystemNative_LowLevelFutex_WakeByAddressSingle(int32_t* address)
