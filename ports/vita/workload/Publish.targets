@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
     <VitaRuntime Condition="'$(VitaRuntime)' == ''">Full</VitaRuntime>
     <VitaGcSegmentMiB Condition="'$(VitaGcSegmentMiB)' == ''">4</VitaGcSegmentMiB>
     <VitaGcHeapHardLimitMiB Condition="'$(VitaGcHeapHardLimitMiB)' == ''">0</VitaGcHeapHardLimitMiB>
@@ -9,7 +10,7 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(VitaRuntime)' == 'Full'">
     <Reference Remove="Vita.CoreLib" />
-    <Reference Include="System.Private.CoreLib" HintPath="$(VitaPortRoot)/artifacts/sdk/full/System.Private.CoreLib.dll" Private="false" />
+    <FrameworkReference Include="Microsoft.NETCore.App" IsImplicitlyDefined="true" />
     <Reference Include="Vita" HintPath="$(VitaPortRoot)/artifacts/sdk/full/Vita.dll" Private="false" />
   </ItemGroup>
   <Target Name="CheckVitaRuntime" BeforeTargets="PrepareForBuild">

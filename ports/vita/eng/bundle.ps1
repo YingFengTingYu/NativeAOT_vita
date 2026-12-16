@@ -24,6 +24,9 @@ foreach ($name in 'Vita.dll','System.Private.CoreLib.dll','System.Private.TypeLo
     'vita-full.a','sdk-imports.a','sdk.o') {
     Copy-VitaBundleFile "artifacts/sdk/full/$name"
 }
+$bcl = @(Get-ChildItem "$root/artifacts/sdk/full/bcl/*.dll")
+if ($bcl.Count -ne 180) { throw 'Run eng/libraries.ps1 first' }
+foreach ($lib in $bcl) { Copy-VitaBundleFile "artifacts/sdk/full/bcl/$($lib.Name)" }
 foreach ($name in 'arm','full-ilc','ilc','link','pack','private-cli','publish','run','vita3k','workload') {
     Copy-VitaBundleFile "eng/$name.ps1"
 }

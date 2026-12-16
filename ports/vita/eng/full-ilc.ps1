@@ -33,6 +33,9 @@ function Add-VitaReference([string]$Path) {
     $inputs[$id] = $path
 }
 Get-ChildItem -LiteralPath $Sdk -Filter '*.dll' | ForEach-Object { Add-VitaReference $_.FullName }
+if (Test-Path -LiteralPath "$Sdk/bcl") {
+    Get-ChildItem -LiteralPath "$Sdk/bcl" -Filter '*.dll' | ForEach-Object { Add-VitaReference $_.FullName }
+}
 if ($ReferenceList) {
     foreach ($dependency in (Get-Content -LiteralPath $ReferenceList)) {
         if ($dependency) { Add-VitaReference $dependency }
@@ -48,5 +51,6 @@ $inputs.Values | ForEach-Object { '"-r:' + $_ + '"' } | Set-Content -LiteralPath
     --feature:System.Diagnostics.Tracing.EventSource.IsSupported=false `
     --feature:System.Diagnostics.Debugger.IsSupported=false --feature:System.Diagnostics.StackTrace.IsSupported=false `
     --feature:System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported=false `
+    --feature:System.Text.Json.JsonSerializer.IsReflectionEnabledByDefault=false `
     --feature:System.Resources.UseSystemResourceKeys=true --feature:System.Globalization.Invariant=true `
     "-o:$Output"

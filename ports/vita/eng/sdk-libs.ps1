@@ -25,5 +25,7 @@ try {
         arm-vita-eabi-ar rcs sdk-imports.a @members
     }
 } finally { Pop-Location }
+$ref = Join-Path (Split-Path (Get-Command dotnet).Source) 'packs/Microsoft.NETCore.App.Ref/11.0.1/ref/net11.0'
+$contracts = Get-ChildItem "$ref/*.dll" | ForEach-Object { "/r:$($_.FullName)" }
 dotnet $csc /nologo /noconfig /define:VITA_FULL /unsafe /nostdlib /optimize+ /warnaserror /nowarn:0169,0649 `
-    /target:library "/out:$dest/Vita.dll" "/r:$dest/System.Private.CoreLib.dll" @files
+    /target:library "/out:$dest/Vita.dll" @contracts @files

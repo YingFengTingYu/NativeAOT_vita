@@ -2,4 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net11.0-vita</TargetFramework>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Vita.Tests.Rules" Version="1.0.0" />
+  </ItemGroup>
 </Project>
