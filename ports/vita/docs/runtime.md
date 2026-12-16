@@ -127,7 +127,7 @@ VitaSDK 转换完整库时拒绝 R_ARM_THM_JUMP19，最小复现是 GcProbe.S �
 
 ### 完整类库首次执行
 
-2026-12-16 用 ./tests/full.ps1 构建完整 System.Private.CoreLib、运行时归档和 FullHeap.vpk。已有同版本产物时可用 ./tests/full.ps1 -ReuseRuntime。上游 Bootstrap/main.cpp 负责 RhInitialize、代码注册和 InitializeModules。Vita 的内核线程启动终结器，独立的 emutls 槽位隔离主线程与终结器。当前只允许这两个常驻线程，不支持异步硬件异常转发或进程转储。
+2026-12-16 用 ./tests/full.ps1 构建完整 System.Private.CoreLib、运行时归档和 FullHeap.vpk。已有同版本产物时可用 ./tests/full.ps1 -ReuseRuntime。上游 Bootstrap/main.cpp 负责 RhInitialize、代码注册和 InitializeModules。Vita 的内核线程启动终结器，独立的 emutls 槽位隔离主线程与终结器。这个阶段只允许这两个常驻线程。后续的[多线程适配](threading.md)已支持用户线程和线程池。尚未支持异步硬件异常转发或进程转储。
 
 重新用归档链接后，Unicorn 分别按原始及分离的代码段与数据段地址执行包内 SELF。两次都观察到 RhInitialize、InitializeModules、Heap.Main、132 次数组辅助调用和显式 GC.Collect，128 个数组中保留的 16 个元素之和为 960，程序正常返回。模型在内核调用处切换线程，尚未验证真实并发调度和终结器回调。并非 Vita3K 运行结论。
 

@@ -34,7 +34,7 @@ dotnet publish ../Hello
 
 2026-12-16 在含空格的仓库外新路径、空 NuGet 源及独立包缓存复验成功。安装后运行 dotnet new vita 只生成 Hello.csproj 和 Program.cs，直接 dotnet publish 成功，VPK 中的可执行文件、SFO、图标和 LiveArea 均存在。独立安装的 Vita3K 核对安装后可执行文件，Hello 记录 52ce8745，Devices 返回 0。
 
-## 最终本地复验记录
+## 多线程移植前的本地复验记录
 
 2026-12-16 从 40c716649e0 的构建脚本打包。系统 SDK 11.0.101，目标 ARMv7-A。重复上述外部安装测试并验证超限分配。独立 CLI 的 Hello 客体帧为 52ce8745，Devices 及 HeapLimit 客体均返回 0。源码树重新运行 ./tests/vita3k.ps1 和 ./tests/sdk-abi.ps1 全部通过。普通发布的 Hello.vpk 经两个地址布局运行，Vita3K 按入口 SHA-256 核对实际安装并启动。模拟器上未自动注入 START。仅在 CPU 模型中验证按键退出。
 
