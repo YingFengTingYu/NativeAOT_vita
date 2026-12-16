@@ -20,7 +20,7 @@ try {
     $entries = @($zip.Entries | Where-Object FullName -cmatch '^runtimes/linux-arm/lib/net11\.0/[\w.]+\.dll$')
     if ($entries.Count -ne 180) { throw "Unexpected managed library set in $file" }
     foreach ($entry in $entries) {
-        if ($entry.Name -in 'System.Private.CoreLib.dll','System.Private.TypeLoader.dll','System.Private.Reflection.Execution.dll') {
+        if ($entry.Name -in 'System.Private.CoreLib.dll','System.Private.TypeLoader.dll','System.Private.Reflection.Execution.dll','System.Private.StackTraceMetadata.dll') {
             throw "Unexpected runtime override $($entry.Name)"
         }
         $path = Join-Path $dest $entry.Name

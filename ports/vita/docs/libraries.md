@@ -97,3 +97,7 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 同上一节编译并运行 dotnet run --project samples/Storage -c Release -p:VitaVerify=exit。启用上游 pal_environment.c 的 newlib 环境读取和枚举。Environment.ProcessId 查询 sceKernelGetProcessId，额外提供内核线程 ID 和 NativeMemory.AlignedRealloc。未设置 TMPDIR 时，Path.GetTempPath 在当前标题主目录下按需创建 tmp。临时文件使用 mkstemps，newlib mkdtemp 曾报 ENOSYS，改用 Vita 内核随机数和独占 mkdir。托管当前目录按进程保存，独立于 native 的设备目录。新建及切换目录后，包含设备名的路径仍指向指定设备。
 
 存储时间使用 utimes 和 futimens。DriveInfo("/ux0:/") 直接调用 sceAppMgrGetDevInfo，旧 statvfs 探测失败。2026-12-17 00:09:24 Vita3K NAOT00023 对环境增删与枚举、对齐内存保留数据、临时文件、临时子目录、相对读写、路径及句柄时间戳、清理和非零剩余容量验证通过。Vita3K 将 sceKernelGetProcessId 标为 Stub 并返回 1。未验证真机 PID、亚秒时间精度或其它挂载设备。
+
+## 托管异常堆栈
+
+只开启 StackTrace.IsSupported 后诊断样例返回 1，仅有 eboot 基址偏移。改为从固定 runtime 提交直接构建 System.Private.StackTraceMetadata 并完成库初始化，ILC 生成 frames 数据。执行 ./eng/full-corelib.ps1 和 ./eng/sdk-libs.ps1 后，激活 SDK，执行 dotnet run --project samples/Diagnostics -c Release -p:VitaVerify=exit。2026-12-17 00:12:34 Vita3K NAOT00024 显示 RaiseSaveError 方法，StackTrace(e, false) 有两帧，返回 0。没有包含源码行号和调试器，裁剪、内联和方法折叠仍可能影响可见帧。

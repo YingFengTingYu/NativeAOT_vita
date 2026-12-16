@@ -20,7 +20,7 @@ foreach ($file in 'activate.ps1','install.ps1','global.json','NuGet.Config','REA
     'src/native/verify.c','src/native/profile.c','.tools/vitasdk.tar.bz2') {
     Copy-VitaBundleFile $file
 }
-foreach ($name in 'Vita.dll','System.Private.CoreLib.dll','System.Private.TypeLoader.dll','System.Private.Reflection.Execution.dll',
+foreach ($name in 'Vita.dll','System.Private.CoreLib.dll','System.Private.TypeLoader.dll','System.Private.Reflection.Execution.dll','System.Private.StackTraceMetadata.dll',
     'vita-full.a','libcompression.a','libz.a','libdotnetcrypto.a','libssl.a','libcrypto.a',
     'sdk-imports.a','sdk.o') {
     Copy-VitaBundleFile "artifacts/sdk/full/$name"

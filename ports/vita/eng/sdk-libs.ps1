@@ -4,7 +4,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 $root = Split-Path $PSScriptRoot
 $dest = "$root/artifacts/sdk/full"
 New-Item -ItemType Directory -Force $dest | Out-Null
-foreach ($lib in 'CoreLib','TypeLoader','Reflection.Execution') {
+foreach ($lib in 'CoreLib','TypeLoader','Reflection.Execution','StackTraceMetadata') {
     Copy-Item "$root/artifacts/runtime/bin/aotsdk/System.Private.$lib.dll" -Destination $dest -Force
 }
 $csc = Join-Path (Split-Path (Get-Command dotnet).Source) 'sdk/11.0.101/Roslyn/bincore/csc.dll'

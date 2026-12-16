@@ -49,9 +49,9 @@ $inputs.Values | ForEach-Object { '"-r:' + $_ + '"' } | Set-Content -LiteralPath
     --directpinvoke libSystem.Security.Cryptography.Native.OpenSsl --directpinvoke System.Security.Cryptography.Native.OpenSsl `
     --directpinvoke __Internal --noinlinetls --generateunmanagedentrypoints:System.Private.CoreLib,HIDDEN `
     --initassembly:System.Private.CoreLib --initassembly:System.Private.TypeLoader `
-    --initassembly:System.Private.Reflection.Execution --runtimeopt:gcConservative=1 --runtimeopt:gcConcurrent=0 `
+    --initassembly:System.Private.Reflection.Execution --initassembly:System.Private.StackTraceMetadata --runtimeopt:gcConservative=1 --runtimeopt:gcConcurrent=0 `
     --feature:System.Diagnostics.Tracing.EventSource.IsSupported=false `
-    --feature:System.Diagnostics.Debugger.IsSupported=false --feature:System.Diagnostics.StackTrace.IsSupported=false `
+    --feature:System.Diagnostics.Debugger.IsSupported=false --feature:System.Diagnostics.StackTrace.IsSupported=true --stacktracedata:frames `
     --feature:System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported=false `
     --feature:System.StartupHookProvider.IsSupported=false --feature:System.Text.Json.JsonSerializer.IsReflectionEnabledByDefault=false `
     --feature:System.Resources.UseSystemResourceKeys=true --feature:System.Globalization.Invariant=true `

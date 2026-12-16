@@ -9,7 +9,7 @@ if (!$SkipBuild) {
     # No target runtime pack, native code or Linux linker is used.
     Push-Location $repo
     try {
-        dotnet build src/coreclr/nativeaot/System.Private.Reflection.Execution/src/System.Private.Reflection.Execution.csproj `
+        dotnet build src/coreclr/nativeaot/System.Private.StackTraceMetadata/src/System.Private.StackTraceMetadata.csproj `
             -c Release -p:TargetOS=linux -p:TargetArchitecture=arm -p:VitaNativeAot=true -p:EnablePackageValidation=false `
             "-p:IntermediatesDir=$build/obj" "-p:RuntimeBinDir=$build/bin/"
     } finally { Pop-Location }
