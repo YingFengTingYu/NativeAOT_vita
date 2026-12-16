@@ -105,11 +105,20 @@ NESTED_END RhpWaitForGC
 LEAF_ENTRY RhpGcPoll
     PREPARE_EXTERNAL_VAR_INDIRECT RhpTrapThreads, r0
     cmp         r0, #TrapThreadsFlags_None
+#ifdef TARGET_VITA
+    // A branch to a global symbol retains R_ARM_THM_JUMP19 with -q.
+    // The Vita loader needs no fixup for this local branch in .text.
+    bne         LOCAL_LABEL(VitaGcPollRare)
+#else
     bne         RhpGcPollRare
+#endif
     bx          lr
 LEAF_END RhpGcPoll
 
 NESTED_ENTRY RhpGcPollRare, _TEXT, NoHandler
+#ifdef TARGET_VITA
+LOCAL_LABEL(VitaGcPollRare):
+#endif
     PUSH_COOP_PINVOKE_FRAME r0
     bl RhpGcPoll2
     POP_COOP_PINVOKE_FRAME

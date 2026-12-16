@@ -296,7 +296,11 @@ namespace ILCompiler.ObjectWriter
                 });
             }
 
-            bool useArmThunks = _machine is EM_ARM && undefinedSymbols.Count > 0;
+            // Vita statically resolves all external references at link time.
+            // Thunks would turn data addresses (RhpTrapThreads, __security_cookie)
+            // into branches into the data segment.
+            bool useArmThunks = _machine is EM_ARM && undefinedSymbols.Count > 0 &&
+                _nodeFactory.Target.OperatingSystem != TargetOS.Vita;
             int thunkSectionIndex = useArmThunks ? GetOrCreateSection(ArmTextThunkSection).SectionIndex : 0;
             int thunkSymbolsIndex = 0;
 
@@ -344,8 +348,6 @@ namespace ILCompiler.ObjectWriter
                 // create thunks in the .text.thunk section that contain BL.W jumps to the external
                 // code. Our MOVW/MOVT relocations are then redirected to point to those thunks.
                 SectionWriter thunkSectionWriter = GetOrCreateSection(ArmTextThunkSection);
-                if (_nodeFactory.Target.OperatingSystem == TargetOS.Vita)
-                    UpdateSectionAlignment(thunkSectionIndex, 4);
                 Span<byte> relocationEntry = stackalloc byte[8];
                 var relocationStream = new MemoryStream(8 * undefinedSymbols.Count);
                 _sections[thunkSectionWriter.SectionIndex].RelocationStream = relocationStream;

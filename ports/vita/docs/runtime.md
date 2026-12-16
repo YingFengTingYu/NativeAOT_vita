@@ -120,3 +120,7 @@ VitaEnableGC 当前是实验选项。仅测试单线程、局部变量持有的�
 ### 首批 System.Native 依赖
 
 运行 ./eng/system-native.ps1。2026-12-16 从 System.Private.CoreLib 的 List<byte[]> 样例提取到的 26 个 SystemNative_* 符号已全部由 Vita 实现提供，最终链接尚缺 10 个运行时入口。时钟按 Unix Stopwatch 的纳秒约定转换。只接受匿名私有可读写映射，文件映射与不可提供的保护模式返回 ENOTSUP。低级监视器使用内核互斥量和条件变量，地址等待使用逐等待者信号量。符号覆盖不代表所有等待路径均已在竞争条件下验证。
+
+### ELF 与 SELF 修正
+
+VitaSDK 转换完整库时拒绝 R_ARM_THM_JUMP19，最小复现是 GcProbe.S 对同段 RhpGcPollRare 的条件跳转。只在 Vita 下使用本地标签，保留真实轮询路径。随后发现 2 个从代码段跳到数据段的 R_ARM_THM_JUMP24。ILC 默认给所有未定义 ARM 符号生成动态链接跳板，将 RhpTrapThreads 与 __security_cookie 误当成函数。Vita 全静态链接现在使用真实外部符号。重建 ILC 后跨段跳转归零，FullHeap 重定位验证已通过。
