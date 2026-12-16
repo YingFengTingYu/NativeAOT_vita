@@ -11,6 +11,7 @@ Push-Location $repo
 try { dotnet msbuild src/coreclr/runtime-prereqs.proj -t:GenerateRuntimeVersionFile -p:Configuration=Release } finally { Pop-Location }
 Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
 Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+$env:VSLANG = '1033'
 cmake -S "$repo/src/coreclr" -B $jit -G Ninja -DCMAKE_BUILD_TYPE=Release -DCLR_CMAKE_HOST_ARCH=x64 `
     -DCLR_CMAKE_TARGET_ARCH=x64 -DCLR_CMAKE_TARGET_OS=windows -DCLI_CMAKE_FALLBACK_OS=win10
 cmake --build $jit --parallel $Jobs --target clrjit_universal_arm_x64

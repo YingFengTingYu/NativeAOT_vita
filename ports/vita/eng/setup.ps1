@@ -58,7 +58,9 @@ try {
 
 & "$PSScriptRoot/bindings.ps1" -Check
 & "$PSScriptRoot/corelib.ps1"
-& "$PSScriptRoot/build-jit.ps1"
+# Keep the MSVC developer environment out of the VitaSDK builds below.
+& "$PSHOME/pwsh.exe" -NoProfile -File "$PSScriptRoot/build-jit.ps1"
+if ($LASTEXITCODE) { throw 'Vita ARM cross JIT build failed' }
 & "$PSScriptRoot/full-corelib.ps1"
 & "$PSScriptRoot/sdk-libs.ps1"
 & "$PSScriptRoot/full-runtime.ps1"

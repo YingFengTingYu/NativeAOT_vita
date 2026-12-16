@@ -31,3 +31,7 @@ Vita 用户态没有任意暂停线程并改写寄存器的公共接口。保留
 2026-12-16 把测试扩至异步续体后首次链接缺 SystemNative_GetSystemTimeAsTicks。按 pal_datetime.c 的 Unix 纪元 100 纳秒语义接入 gettimeofday，minipal 的 FILETIME 单独加纪元偏移。运行 ./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime，点载环境后再次执行 dotnet run --project samples/Threads -c Release -p:VitaVerify=exit。
 
 22:43:42 的 Vita3K 日志记录 main=1073741829、worker=1073741879、queue=1073741885、task=1073741897。ThreadPool.QueueUserWorkItem 和 Task.Run 都先到达各自的门闩，主线程检查两个不同的内核线程 ID 和 IsThreadPoolThread 后做 GC，再同时放行，因此不能靠主线程等待时内联执行通过。还验证 ThreadStatic、AsyncLocal、Task.Delay、await、返回值和异常还原，managed-exit 0，进程退出 0。该版本模拟器提示 sceKernelGetCpuId 未实现，测试按线程 ID 判断，不推断核分布。
+
+## 重建开发环境
+
+在未激活 Vita 私有 CLI 的 PowerShell 7.3+ 中执行 ./eng/setup.ps1。交叉 JIT 通过子 PowerShell 调用 Visual Studio 开发环境，避免把 MSVC 的环境变量带到 VitaSDK 编译。2026-12-16 22:45 至 22:48 已完整执行，ILC、ARM32 交叉 JIT、CoreLib、Vita 本机运行时、引导归档、私有 CLI 和工作负载构建成功。./tests/sdk-link.ps1 经 96 个库链接 2,310 个入口，python bindings/generate.py --check 通过。
