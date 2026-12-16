@@ -15,3 +15,24 @@ void *vita_framebuffer(void) {
     }
     return base;
 }
+
+// The display queue runs on a foreign system thread without CLR TLS. GXM
+// copies each descriptor. The single producer drains the queue before reuse.
+#include <psp2/display.h>
+#include <psp2/gxm.h>
+
+static int display_status;
+
+static void vita_display_swap(const void *data) {
+    int rc = sceDisplaySetFrameBuf((const SceDisplayFrameBuf *)data, SCE_DISPLAY_SETBUF_NEXTFRAME);
+    if (rc >= 0) rc = sceDisplayWaitSetFrameBuf();
+    __atomic_store_n(&display_status, rc, __ATOMIC_RELEASE);
+}
+
+SceGxmDisplayQueueCallback *vita_display_callback(void) {
+    return vita_display_swap;
+}
+
+int vita_display_status(void) {
+    return __atomic_load_n(&display_status, __ATOMIC_ACQUIRE);
+}

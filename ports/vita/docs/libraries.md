@@ -183,3 +183,7 @@ Flipside 的 ZstdSharp 反向委托入口在链接期引用 RhGetCurrentThunkCon
 ### 控制 newlib 的独立堆
 
 Full 项目可传 `dotnet publish -p:VitaNativeHeapMiB=64`，范围 1 到 256 MiB。省略时使用 VitaSDK 默认值。用 `arm-vita-eabi-nm <app>.elf` 检查 `_newlib_heap_size_user`。此设置影响 malloc 和 NativeMemory，不替代托管 GC 分段与上限。用 Flipside 的 16 MiB 验证构建时，Vita3K 的 NativeResidentBuffer 在读常驻字体时抛出了 OutOfMemoryException。默认堆下游戏能播放开场，但大图集分配遇到 0x80024302。需要同时预算常驻字体、GC 和图形内存。
+
+### GXM 显示队列
+
+`./eng/sdk-libs.ps1`。调用 `GxmDisplayQueue.Configure(ref init)` 后初始化 GXM，双缓冲时用 `GxmDisplayQueue.Present(previous, next, frame)`，检查返回值。仅支持单提交线程，逐帧等待队列完成。SceGxm 启动的系统线程没有托管 TLS，因此由工具链内置原生回调执行显示和等待。WindEngine 的 tests/VitaGxm 在 Vita3K 下验证五个像素和 managed-exit 0。直接调用 sceDisplaySetFrameBuf 的旧版本长跑时宿主私有内存超过 2.7 GB 后异常退出。
