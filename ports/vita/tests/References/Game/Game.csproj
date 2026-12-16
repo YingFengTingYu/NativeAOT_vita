@@ -3,6 +3,7 @@
     <TargetFramework>net11.0-vita</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Levels/Levels.csproj" />
     <PackageReference Include="Vita.Tests.Rules" Version="1.0.0" />
   </ItemGroup>
 </Project>

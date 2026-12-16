@@ -23,10 +23,15 @@ try {
     }
     $tfm = if (Test-Path "$SdkRoot/.tools/dotnet/packs/NETStandard.Library.Ref/2.1.0") { 'netstandard2.1' } else { 'net11.0' }
     dotnet restore App --source $feed
+    $assets = Get-Content App/obj/project.assets.json -Raw | ConvertFrom-Json -AsHashtable
+    $rules = $assets.targets.Values | ForEach-Object { $_['Vita.Tests.Rules/1.0.0'] } | Where-Object { $_ }
+    if (!$rules.compile.Contains('ref/net11.0/Rules.dll') -or !$rules.runtime.Contains('lib/net11.0/Rules.dll')) {
+        throw 'Expected distinct NuGet compile and runtime assets for Rules'
+    }
     dotnet publish App -c Release --no-restore
     $base = 'App/obj/Release/net11.0-vita/vita'
     $paths = Get-Content "$base/runtime-references.txt"
-    foreach ($name in 'Bonus','Rules','Game') {
+    foreach ($name in 'Bonus','Rules','Game','Levels') {
         if (!($paths | Where-Object { [IO.Path]::GetFileName($_) -eq "$name.dll" })) { throw "Missing $name.dll" }
     }
     if (!($paths.Replace('\','/') -like '*/lib/net11.0/Rules.dll') -or
