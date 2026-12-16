@@ -12,6 +12,8 @@ $required = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal
 foreach ($entry in $api.entry) {
     if (!$required.Add($entry)) { throw "Duplicate entry $entry" }
 }
+$imports = arm-vita-eabi-objdump -t "$base.elf" | Select-String '\.vitalink\.fstubs\.\S+\s+\S+\s+getenv$'
+if ($imports) { throw "Unexpected system getenv import: $imports" }
 foreach ($stage in 'ILC','ELF') {
     $symbols = if ($stage -eq 'ILC') {
         (arm-vita-eabi-nm -u "$base.o") -replace '^\s*U ',''

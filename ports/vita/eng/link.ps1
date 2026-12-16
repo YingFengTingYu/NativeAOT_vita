@@ -12,8 +12,8 @@ $startup = "$root/src/native/startup.c"
 $extra = @()
 if ($env:VITA_RUNTIME -eq 'Full') {
     $startup = "$root/artifacts/sdk/full/vita-full.a"
-    $extra = @("$root/artifacts/sdk/full/sdk.o", "$root/artifacts/sdk/full/sdk-libc.a", '-Wl,--wrap=__emutls_get_address','-lstdc++','-lm')
-    $libs = (Import-Csv "$root/bindings/sdk.tsv" -Delimiter "`t").library | Where-Object { $_ -and $_ -ne "SceLibc" } |
+    $extra = @("$root/artifacts/sdk/full/sdk.o", "$root/artifacts/sdk/full/sdk-imports.a", '-Wl,--wrap=__emutls_get_address','-lstdc++','-lm')
+    $libs = (Import-Csv "$root/bindings/sdk.tsv" -Delimiter "`t").library | Where-Object { $_ -and $_ -notin 'SceLibc','SceLibMonoBridge' } |
         Sort-Object -Unique | ForEach-Object { "-l${_}_stub" }
 } elseif ($env:VITA_GC -eq 'true') {
     $startup = "$root/artifacts/sdk/vita-gc.a"

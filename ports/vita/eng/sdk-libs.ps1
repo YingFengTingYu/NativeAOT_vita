@@ -12,15 +12,18 @@ $files = 'Controller','Display','Font' | ForEach-Object { "$root/src/CoreLib/$_.
 $files += (Get-ChildItem "$root/src/Sdk/*.cs").FullName
 . "$PSScriptRoot/arm.ps1"
 arm-vita-eabi-gcc @cpu -Wall -Werror -O2 -ffunction-sections -fdata-sections -c "$root/src/native/sdk.g.c" -o "$dest/sdk.o"
-# SceLibc also exports C++ unwinding symbols. Keep the two C imports
-# declared by user headers without preempting GCC's exception runtime.
-$members = Import-Csv "$root/bindings/sdk.tsv" -Delimiter "`t" |
-    Where-Object library -eq SceLibc | ForEach-Object { "SceLibc_SceLibc_$($_.function).o" }
+# Keep only the declared C imports from archives that also export standard
+# library internals. In particular, do not override GCC unwinding or getenv.
+$api = Import-Csv "$root/bindings/sdk.tsv" -Delimiter "`t"
 Push-Location $dest
 try {
-    arm-vita-eabi-ar x "$env:VITASDK/arm-vita-eabi/lib/libSceLibc_stub.a" @members
-    if (Test-Path ./sdk-libc.a) { Remove-Item -LiteralPath ./sdk-libc.a }
-    arm-vita-eabi-ar rcs sdk-libc.a @members
+    if (Test-Path ./sdk-imports.a) { Remove-Item -LiteralPath ./sdk-imports.a }
+    foreach ($lib in 'SceLibc','SceLibMonoBridge') {
+        $members = @($api | Where-Object library -eq $lib | ForEach-Object { "${lib}_${lib}_$($_.function).o" })
+        if (!$members.Count) { throw "No declared imports for $lib" }
+        arm-vita-eabi-ar x "$env:VITASDK/arm-vita-eabi/lib/lib${lib}_stub.a" @members
+        arm-vita-eabi-ar rcs sdk-imports.a @members
+    }
 } finally { Pop-Location }
 dotnet $csc /nologo /noconfig /define:VITA_FULL /unsafe /nostdlib /optimize+ /warnaserror /nowarn:0169,0649 `
     /target:library "/out:$dest/Vita.dll" "/r:$dest/System.Private.CoreLib.dll" @files

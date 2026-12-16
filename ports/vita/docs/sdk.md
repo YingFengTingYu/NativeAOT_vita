@@ -35,3 +35,7 @@ tests/sdk-link.ps1 将真实符号地址写入同一张表，防止链接器丢�
 [宏清单](../bindings/macros.tsv) 列出 509 个定义。生成 297 个常量、19 个 RTC 等函数别名和 8 个对齐及文件类型助手。172 个头保护、3 个编译器属性和 10 个 C 诊断宏保留在清单中，不投射成 C#。2026-12-16 运行 python bindings/generate.py --check 和 ./eng/corelib.ps1 均成功。
 
 在激活的 CLI 执行 dotnet run --project samples/Devices -c Release -p:VitaVerify=exit，Vita3K 返回 0。核对音频解码对齐宏、文件类型宏、app0:sce_sys/param.sfo 的前四字节、按键轮询、前触控板范围及采样、48 kHz 双声道静音缓冲区输出、GXM 初始化、同步对象创建销毁和关闭。验证范围仅限这些实际调用，未检查可听音频、真实触摸和按键事件、GPU 绘图或真机。模拟器继续报告 _sceKernelGetThreadInfo 为 STUB。
+
+### 防止标准库符号被覆盖
+
+2026-12-16 复测普通 Hello.vpk 时，Vita3K 曾报告 Unimplemented getenv。用 arm-vita-eabi-objdump -t 检查 Hello.elf，发现全量库列表中的 SceLibMonoBridge 导出了同名函数。构建改为仅提取该库头文件所需的 7 个 pss 接口及 SceLibc 的 2 个成员。./tests/sdk-imports.ps1 同时核对全部 2,310 个引用并拒绝导入 getenv。复测 Hello 的 getenv 位于本地 .text，ELF 无 SceLibMonoBridge 导入段，普通 VPK 安装后 eboot.bin 哈希一致，SDL 启动日志已无 getenv 告警。模拟器仍提示 _sceKernelGetThreadInfo 为 STUB。
