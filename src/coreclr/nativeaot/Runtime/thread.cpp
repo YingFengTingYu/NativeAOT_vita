@@ -141,7 +141,11 @@ bool Thread::CacheTransitionFrameForSuspend()
     // It may temporarily set the frame to NULL when checking the trap flag, but will revert.
     // We can safely return true here and ache the frame.
     // Make sure compiler emits only one read.
+#ifdef TARGET_VITA
+    PInvokeTransitionFrame* temp = __atomic_load_n(&m_pTransitionFrame, __ATOMIC_ACQUIRE);
+#else
     PInvokeTransitionFrame* temp = VolatileLoadWithoutBarrier(&m_pTransitionFrame);
+#endif
     if (temp == NULL)
         return false;
 

@@ -269,7 +269,9 @@ void ThreadStore::SuspendAllThreads(bool waitForGCEvent)
             if (!pTargetThread->CacheTransitionFrameForSuspend())
             {
                 remaining++;
-#ifdef FEATURE_HIJACK
+                // Vita relies on the ARM JIT's backedge polls. Its public kernel
+                // API has no suspend-and-edit-context operation.
+#if defined(FEATURE_HIJACK) && !defined(TARGET_VITA)
                 if (!observeOnly)
                 {
                     pTargetThread->Hijack();

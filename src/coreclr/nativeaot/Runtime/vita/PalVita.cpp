@@ -59,8 +59,9 @@ uint64_t PalGetCurrentOSThreadId()
     return static_cast<uint32_t>(id);
 }
 
-// Only one managed mutator is admitted by the Vita bring-up host. A local
-// fence is sufficient for that contract. Reject asynchronous hijacking.
+// GC suspension pairs this fence with barriers on every transition back
+// into cooperative mode, including the assembly P/Invoke return path.
+// An asynchronous hijack request outside that protocol is unsupported.
 void minipal_memory_barrier_process_wide() { __atomic_thread_fence(__ATOMIC_SEQ_CST); }
 void PalHijack(Thread*) { abort(); }
 

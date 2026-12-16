@@ -19,3 +19,9 @@
 2026-12-16 由 ./eng/pal.ps1、./eng/system-native.ps1、./eng/full-runtime.ps1 -ReuseRuntime 重建。SystemNative_CreateThread 通过 sceKernelCreateThread 和 sceKernelStartThread 进入上游 RhThreadEntryPoint。所有受支持线程各自持有 GCC emutls 数据。退出先调用 RuntimeThreadShutdown，移出 ThreadStore 后释放 emutls 数据并 sceKernelExitDeleteThread。线程池利用率按已登记线程 runClocks 的增量估算，累计退出线程计数。模拟器把 _sceKernelGetThreadInfo 标为 STUB，只验证其返回的可用栈信息，CPU 采样精度仍需真机确认。
 
 执行 dotnet run --project samples/Threads -c Release -p:VitaVerify=exit。Vita3K 4661-1cc3d4b1a 上 NAOT00010 报告 managed-entry、managed-exit 0 和 The app exited with code 0。第一轮使用独立 Thread 及 Join、ThreadStatic、一个 ThreadPool.QueueUserWorkItem 和一个 Task.Run，依次得到 27、28、29。尚需覆盖并发 GC 和回调重叠。
+
+## 运行中的线程与 GC
+
+2026-12-16 执行 ./eng/full-runtime.ps1 后点载环境，运行 dotnet run --project samples/ConcurrentGC -c Release -p:VitaVerify=exit。NAOT00011 工作线程在不分配、不主动让出、不调用其他函数的循环内递增计数，只有该线程持有一个有标记的数组。主线程发起 12 次 GC.Collect，每次检查循环是否继续推进，最后核对回收次数、数组内容及 Join。Vita3K 4661-1cc3d4b1a 显示 ConcurrentGC 12 collections completed，managed-exit 0，进程退出 0。
+
+Vita 用户态没有任意暂停线程并改写寄存器的公共接口。保留 ARM 运行时布局，挂起时等托管回边和模式切换检查点。挂起方读取转换帧使用 acquire，ARM 模式切换在公布寄存器、清除帧后检查挂起标志和恢复执行时建立内存顺序。此处测试的是多线程下的阻塞式回收，后台 GC 仍关闭。

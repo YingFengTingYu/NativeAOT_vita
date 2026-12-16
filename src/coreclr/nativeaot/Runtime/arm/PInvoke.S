@@ -33,6 +33,9 @@ NESTED_ENTRY RhpPInvoke, _TEXT, NoHandler
         // r0 = GetThread()
         INLINE_GETTHREAD
         str     r0, [r5, #OFFSETOF__PInvokeTransitionFrame__m_pThread]
+#ifdef TARGET_VITA
+        dmb     ish             // Publish registers before the transition frame.
+#endif
         str     r5, [r0, #OFFSETOF__Thread__m_pTransitionFrame]
 
         EPILOG_POP "{r5,pc}"
@@ -51,7 +54,13 @@ LEAF_ENTRY RhpPInvokeReturn, _TEXT
         mov     r2, #0
         str     r2, [r3, #OFFSETOF__Thread__m_pTransitionFrame]
 
+#ifdef TARGET_VITA
+        dmb     ish             // Pair with the suspender before reading the trap.
+#endif
         PREPARE_EXTERNAL_VAR_INDIRECT RhpTrapThreads, r3
+#ifdef TARGET_VITA
+        dmb     ish             // Acquire the collector's updates on restart.
+#endif
         cbnz    r3, LOCAL_LABEL(ReturnRareTrapThread)  // TrapThreadsFlags_None = 0
 
         bx      lr

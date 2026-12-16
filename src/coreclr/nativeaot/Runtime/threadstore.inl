@@ -40,5 +40,9 @@ EXTERN_C volatile uint32_t RhpTrapThreads;
 // static
 inline bool ThreadStore::IsTrapThreadsRequested()
 {
+#ifdef TARGET_VITA
+    return (__atomic_load_n(&RhpTrapThreads, __ATOMIC_ACQUIRE) & (uint32_t)TrapThreadsFlags::TrapThreads) != 0;
+#else
     return (RhpTrapThreads & (uint32_t)TrapThreadsFlags::TrapThreads) != 0;
+#endif
 }

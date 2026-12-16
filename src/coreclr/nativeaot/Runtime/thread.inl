@@ -162,7 +162,13 @@ inline bool Thread::IsCurrentThreadInCooperativeMode()
 // define a specialized version locally so that we do not need to depend on entire gcenv.h
 inline void VolatileStoreWithoutBarrier(PInvokeTransitionFrame** frameRef, PInvokeTransitionFrame* val)
 {
+#ifdef TARGET_VITA
+    // Pair with the suspender's fence. Publish the saved registers before a
+    // non-null frame, and clear the frame before reading the global trap.
+    __atomic_store_n(frameRef, val, __ATOMIC_SEQ_CST);
+#else
     *(PInvokeTransitionFrame* volatile*)frameRef = val;
+#endif
 }
 
 FORCEINLINE void Thread::InlineReversePInvokeReturn(ReversePInvokeFrame* pFrame)
@@ -227,7 +233,11 @@ FORCEINLINE bool Thread::InlineTryFastReversePInvoke(ReversePInvokeFrame* pFrame
     if (ThreadStore::IsTrapThreadsRequested())
     {
         // put the previous frame back (sets us back to preemptive mode)
+#ifdef TARGET_VITA
+        VolatileStoreWithoutBarrier(&m_pTransitionFrame, pFrame->m_savedPInvokeTransitionFrame);
+#else
         m_pTransitionFrame = pFrame->m_savedPInvokeTransitionFrame;
+#endif
         return false; // need to trap the thread
     }
 
