@@ -6,8 +6,13 @@
 #include <sys/stat.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/clib.h>
+#include <psp2/kernel/rng.h>
 #include "pal_io.h"
 #include "pal_uid.h"
+#include <psp2/appmgr.h>
+#include <sys/time.h>
+#include "pal_time.h"
+#include "pal_mount.h"
 #include "pal_console.h"
 #include "pal_process.h"
 
@@ -32,10 +37,118 @@ static const char* NativePath(const char* path, char* local)
     return local;
 }
 
+static unsigned char s_cwdLock;
+static char s_cwd[VitaPathSize] = "/";
+
+static void LockCwd(void)
+{
+    while (__atomic_test_and_set(&s_cwdLock, __ATOMIC_ACQUIRE))
+        sceKernelDelayThread(1);
+}
+
 char* SystemNative_GetCwd(char* buffer, int32_t length)
 {
-    if (length < 2) { errno = ERANGE; return NULL; }
-    return strcpy(buffer, "/");
+    LockCwd();
+    size_t count = strlen(s_cwd) + 1;
+    bool fits = length > 0 && count <= (size_t)length;
+    if (fits) memcpy(buffer, s_cwd, count);
+    __atomic_clear(&s_cwdLock, __ATOMIC_RELEASE);
+    if (!fits) { errno = ERANGE; return NULL; }
+    return buffer;
+}
+
+int32_t SystemNative_ChDir(const char* path)
+{
+    // System.IO passes an absolute normalized path. Keep this logical Unix
+    // directory separate from newlib's per-device working directories.
+    if (!path || path[0] != '/') { errno = EINVAL; return -1; }
+    if (strlen(path) >= VitaPathSize) { errno = ENAMETOOLONG; return -1; }
+    FileStatus info;
+    if (SystemNative_Stat(path, &info)) return -1;
+    if (!S_ISDIR(info.Mode)) { errno = ENOTDIR; return -1; }
+    LockCwd();
+    strcpy(s_cwd, path);
+    __atomic_clear(&s_cwdLock, __ATOMIC_RELEASE);
+    return 0;
+}
+
+char* SystemNative_MkdTemp(char* pattern)
+{
+    size_t size = strlen(pattern);
+    if (size < 6 || strcmp(pattern + size - 6, "XXXXXX")) { errno = EINVAL; return NULL; }
+    // newlib's mkdtemp may report ENOSYS. Let mkdir reserve the name
+    // atomically, with random names and bounded retries on collisions.
+    for (int attempt = 0; attempt < 128; ++attempt)
+    {
+        uint8_t random[6];
+        if (sceKernelGetRandomNumber(random, sizeof(random)) < 0) { errno = EIO; return NULL; }
+        for (int i = 0; i < 6; ++i)
+            pattern[size - 6 + i] = "abcdefghijklmnopqrstuvwxyz234567"[random[i] & 31];
+        if (SystemNative_MkDir(pattern, 0700) == 0) return pattern;
+        if (errno != EEXIST) return NULL;
+    }
+    errno = EEXIST;
+    return NULL;
+}
+
+intptr_t SystemNative_MksTemps(char* pattern, int32_t suffixLength)
+{
+    if (suffixLength < 0) { errno = EINVAL; return -1; }
+    char local[VitaPathSize];
+    char* path = (char*)NativePath(pattern, local);
+    if (!path) return -1;
+    int fd = mkstemps(path, suffixLength);
+    if (fd >= 0 && path == local) strcpy(pattern, local + strlen("app0:/"));
+    return fd;
+}
+
+int32_t SystemNative_GetSpaceInfoForMountPoint(const char* name, MountPointInformation* info)
+{
+    char local[VitaPathSize];
+    const char* path = NativePath(name, local);
+    if (!path) return -1;
+    const char* colon = strchr(path, ':');
+    char device[32];
+    if (!colon || colon == path || colon - path > sizeof(device) - 2) { errno = EINVAL; return -1; }
+    size_t n = (size_t)(colon - path + 1);
+    memcpy(device, path, n);
+    device[n] = 0;
+    uint64_t total = 0, available = 0;
+    if (sceAppMgrGetDevInfo(device, &total, &available) < 0) { errno = ENODEV; return -1; }
+    if (!total || available > total) { errno = EIO; return -1; }
+    info->AvailableFreeSpace = info->TotalFreeSpace = available;
+    info->TotalSize = total;
+    return 0;
+}
+
+static int CheckTimes(TimeSpec* times)
+{
+    for (int i = 0; i < 2; ++i)
+    {
+        if ((time_t)times[i].tv_sec != times[i].tv_sec) { errno = EOVERFLOW; return -1; }
+        if ((uint64_t)times[i].tv_nsec >= 1000000000) { errno = EINVAL; return -1; }
+    }
+    return 0;
+}
+
+int32_t SystemNative_UTimensat(const char* path, TimeSpec* times)
+{
+    char local[VitaPathSize];
+    const char* p = NativePath(path, local);
+    if (!p || CheckTimes(times)) return -1;
+    struct timeval values[2];
+    for (int i = 0; i < 2; ++i)
+        values[i] = (struct timeval){times[i].tv_sec, times[i].tv_nsec / 1000};
+    return utimes(p, values);
+}
+
+int32_t SystemNative_FUTimens(intptr_t fd, TimeSpec* times)
+{
+    if (CheckTimes(times)) return -1;
+    struct timespec values[2];
+    for (int i = 0; i < 2; ++i)
+        values[i] = (struct timespec){times[i].tv_sec, times[i].tv_nsec};
+    return futimens(fd, values);
 }
 
 int32_t SystemNative_Access(const char* path, int32_t mode)

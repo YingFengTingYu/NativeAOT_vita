@@ -91,3 +91,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 2026-12-17。旧版在 File.Move(temp, slot, true) 处缺少 SystemNative_CopyFile 和 SystemNative_Link。复制循环支持短写和 EINTR，遇到提前 EOF 会报告错误。Vita 文件系统没有硬链接，Link 返回 EOPNOTSUPP 使 Unix CoreLib 使用受支持的独占创建加复制。第一次复验发现不同文件的 stat 设备号和 inode 会相同，File.Move 在未允许覆盖时也覆盖了目标，测试返回 3。Vita 专用分支改用规范化的设备路径并按大小写不敏感的文件名判断。新逻辑同时识别 ux0:folder 和 ux0:/folder，限制 .. 跳过设备根。没有给 Vita 赋予硬链接语义。
 
 在 ports/vita 运行 ./eng/full-corelib.ps1、./eng/sdk-libs.ps1、./eng/system-native.ps1、./eng/full-runtime.ps1 -ReuseRuntime，点载 . ./activate.ps1 后执行 dotnet run --project samples/Saves -c Release -p:VitaVerify=exit。00:06:15 Vita3K NAOT00022 校验 32,779 字节异步写入与复制结果、独占创建、移动冲突、覆盖移动和 File.Replace 旧数据备份，通过并返回 0。只验证正常运行时的结果，未验证断电原子性。
+
+## 进程、环境和可写目录
+
+同上一节编译并运行 dotnet run --project samples/Storage -c Release -p:VitaVerify=exit。启用上游 pal_environment.c 的 newlib 环境读取和枚举。Environment.ProcessId 查询 sceKernelGetProcessId，额外提供内核线程 ID 和 NativeMemory.AlignedRealloc。未设置 TMPDIR 时，Path.GetTempPath 在当前标题主目录下按需创建 tmp。临时文件使用 mkstemps，newlib mkdtemp 曾报 ENOSYS，改用 Vita 内核随机数和独占 mkdir。托管当前目录按进程保存，独立于 native 的设备目录。新建及切换目录后，包含设备名的路径仍指向指定设备。
+
+存储时间使用 utimes 和 futimens。DriveInfo("/ux0:/") 直接调用 sceAppMgrGetDevInfo，旧 statvfs 探测失败。2026-12-17 00:09:24 Vita3K NAOT00023 对环境增删与枚举、对齐内存保留数据、临时文件、临时子目录、相对读写、路径及句柄时间戳、清理和非零剩余容量验证通过。Vita3K 将 sceKernelGetProcessId 标为 Stub 并返回 1。未验证真机 PID、亚秒时间精度或其它挂载设备。

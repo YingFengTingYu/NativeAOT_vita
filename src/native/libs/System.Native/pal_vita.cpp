@@ -5,6 +5,7 @@
 #include <minipal/time.h>
 #include <minipal/random.h>
 #include <psp2/kernel/cpu.h>
+#include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/rng.h>
 #include <errno.h>
 #include <malloc.h>
@@ -91,7 +92,21 @@ void* SystemNative_AlignedAlloc(uintptr_t alignment, uintptr_t size)
     return memalign(alignment, size);
 }
 void SystemNative_AlignedFree(void* p) { free(p); }
-char* SystemNative_GetEnv(const char* name) { return getenv(name); }
+void* SystemNative_AlignedRealloc(void* p, uintptr_t alignment, uintptr_t size)
+{
+    void* next = SystemNative_AlignedAlloc(alignment, size);
+    if (next && p)
+    {
+        size_t old = malloc_usable_size(p);
+        memcpy(next, p, old < size ? old : size);
+        free(p);
+    }
+    return next;
+}
+
+int32_t SystemNative_GetPid() { return sceKernelGetProcessId(); }
+uint32_t SystemNative_TryGetUInt32OSThreadId() { return sceKernelGetThreadId(); }
+uint64_t SystemNative_GetUInt64OSThreadId() { return sceKernelGetThreadId(); }
 int32_t SystemNative_SchedGetCpu() { return sceKernelGetCpuId(); }
 void SystemNative_GetNonCryptographicallySecureRandomBytes(uint8_t* p, int32_t n)
 {
