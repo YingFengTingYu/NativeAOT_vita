@@ -29,3 +29,9 @@ tests/sdk-link.ps1 将真实符号地址写入同一张表，防止链接器丢�
 运行 ./tests/sdk-abi.ps1。只做 GCC 侧检查可加 -NativeOnly。2026-12-16 编译通过 577 个有定义的记录的大小和对齐，字段偏移（除 GCC 不公开的 va_list 内部成员），具名枚举宽度及 3,556 个枚举值的断言。GCC 初始化 48 个位域得到的 .vita_bits 原始字节也与 libclang 一致。
 
 同一脚本将 tests/Abi 作为完整库应用发布并用 Vita3K 执行。托管侧共 4,542 项生成检查，包含 577 个大小、577 个嵌套对齐、2,670 个偏移、382 个枚举宽度、位域读写和逐字节核对。编译器可折叠常量检查。程序返回第一个失败序号，查 tests/Abi/checks.tsv。首次加入对齐时返回 1272，对应 SceFiber。它包含显式 8 字节对齐的字节数组，单独 Pack 只能降低上限。生成器按需叠放无托管引用的对齐字段后复测返回 0。未定义类型仅用作指针目标，零长尾数组仅提供偏移常量。
+
+## 宏和外设
+
+[宏清单](../bindings/macros.tsv) 列出 509 个定义。生成 297 个常量、19 个 RTC 等函数别名和 8 个对齐及文件类型助手。172 个头保护、3 个编译器属性和 10 个 C 诊断宏保留在清单中，不投射成 C#。2026-12-16 运行 python bindings/generate.py --check 和 ./eng/corelib.ps1 均成功。
+
+在激活的 CLI 执行 dotnet run --project samples/Devices -c Release -p:VitaVerify=exit，Vita3K 返回 0。核对音频解码对齐宏、文件类型宏、app0:sce_sys/param.sfo 的前四字节、按键轮询、前触控板范围及采样、48 kHz 双声道静音缓冲区输出、GXM 初始化、同步对象创建销毁和关闭。验证范围仅限这些实际调用，未检查可听音频、真实触摸和按键事件、GPU 绘图或真机。模拟器继续报告 _sceKernelGetThreadInfo 为 STUB。

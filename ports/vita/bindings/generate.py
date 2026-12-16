@@ -371,3 +371,70 @@ emit("tests/Abi/layout.g.c", native)
 emit("tests/Abi/expected.hex", [bitbytes.hex()])
 emit("tests/Abi/checks.tsv", table)
 print(f"{bits_count} bitfields, {len(table) - 1} managed ABI assertions")
+
+# Keep C preprocessor details out of managed callers. For integral expressions
+# let the ARM front end resolve shifts, casts, aliases and sizeof.
+macros = {c.spelling: c for c in items if c.kind == K.MACRO_DEFINITION}
+macro_lines = [*prefix, "public static unsafe partial class Native", "{"]
+inventory = ["header\tname\tprojection"]
+integral = []
+enum_names = {v.spelling: n for n, e in enums.items() for v in e.get_children()
+              if v.kind == K.ENUM_CONSTANT_DECL}
+
+for name, c in sorted(macros.items()):
+    tokens = list(c.get_tokens())
+    value = [t.spelling for t in tokens[1:]]
+    if not value:
+        kind = "header-guard"
+    elif name in ("SCE_ALIGN", "SCE_DEPRECATED", "SCE_DEPRECATED_EX"):
+        kind = "C-attribute"
+    elif name.startswith("SCE_DBG_") and name != "SCE_DBG_BREAK_ON_ASSERT":
+        kind = "C-diagnostic"
+    elif name.startswith("sce"):
+        kind = "alias"
+        if len(value) == 1:
+            target = value[0]
+            arg_names = [f"p{i}" for i, _ in enumerate(functions[target].get_arguments())]
+            arguments = arg_names
+        else:
+            end = value.index(")")
+            arg_names = [v for v in value[1:end] if v != ","]
+            target = value[end + 1]
+            arguments = [v for v in value[end + 3:-1] if v != ","]
+        dest = functions[target]
+        params = list(dest.get_arguments())
+        if len(params) != len(arguments) or not set(arg_names) <= set(arguments):
+            raise RuntimeError((name, value))
+        decl = ", ".join(f"{managed(params[arguments.index(a)].type, True)} {a}" for a in arg_names)
+        macro_lines.append(f"    public static {managed(dest.result_type)} {name}({decl}) => {target}({', '.join(arguments)});")
+    elif name in ("SCE_AUDIODEC_ROUND_UP", "SCE_ATRAC_ROUND_UP"):
+        kind = "helper"
+        alignment = name.replace("ROUND_UP", "ALIGNMENT_SIZE")
+        macro_lines.append(f"    public static uint {name}(uint size) => unchecked((size + {alignment} - 1u) & ~({alignment} - 1u));")
+    elif re.fullmatch("SCE_SO?_IS(LNK|REG|DIR)", name):
+        kind = "helper"
+        mask = name[:-5] + "IFMT"
+        expected = name.replace("_IS", "_IF")
+        enum = enum_names[mask]
+        macro_lines.append(f"    public static bool {name}(uint mode) => (mode & (uint){enum}.{mask}) == (uint){enum}.{expected};")
+    elif any(re.fullmatch(r"\d+\.\d+f?", v) for v in value):
+        kind = "constant"
+        number = "".join(value)
+        cs = "float" if "f" in number else "double"
+        macro_lines.append(f"    public const {cs} {name} = {number};")
+    else:
+        kind = "constant"
+        integral.append(name)
+    inventory.append(f"{header(c)}\t{name}\t{kind}")
+values = parse(includes + [f"enum {{ sdk_constant_{n} = {n} }};" for n in integral])
+constants = {v.spelling.removeprefix("sdk_constant_"): v.enum_value for c in values.cursor.get_children()
+             if c.kind == K.ENUM_DECL and c.location.file.name == "vita.c"
+             for v in c.get_children() if v.kind == K.ENUM_CONSTANT_DECL}
+for name in integral:
+    val = constants[name]
+    ty = "int" if -(2 ** 31) <= val < 2 ** 31 else "uint" if 0 <= val < 2 ** 32 else "long"
+    macro_lines.append(f"    public const {ty} {name} = {val};")
+macro_lines.append("}")
+emit("src/Sdk/Macros.g.cs", macro_lines)
+emit("bindings/macros.tsv", inventory)
+print(f"{len(macros)} macro definitions classified")

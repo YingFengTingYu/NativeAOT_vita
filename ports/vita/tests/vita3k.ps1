@@ -7,6 +7,6 @@ $root = Split-Path $PSScriptRoot
 $extra = @()
 if ($Vita3KPath) { $extra = @("-p:Vita3KPath=$Vita3KPath") }
 dotnet run --project "$root/samples/Hello" -c Release -p:VitaVerify=52ce8745 @extra
-foreach ($project in 'FullHeap','HeapLimit','Exceptions','Finalizers') {
+foreach ($project in 'FullHeap','HeapLimit','Exceptions','Finalizers','Devices') {
     dotnet run --project "$root/samples/$project" -c Release -p:VitaVerify=exit @extra
 }
