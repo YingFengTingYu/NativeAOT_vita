@@ -67,3 +67,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 ## Unix 指令地址查询
 
 2026-12-16 起初 HTTPS 的受信请求成功，但不受信连接抛出 ArgumentNullException(bytes)。从异常保存的 ARM 指令地址做 addr2line 还原，定位到 ExceptionDispatchInfo.SetCurrentStackTrace → StackFrame → RuntimeAugments.TryGetFullPathToApplicationModule。Unix 端的 RhGetModuleFileName 传入指令指针，旧 Vita 实现只接受模块基址。现按内核返回的已加载段范围匹配。23:38:53 同一程序在未信任 CA 时获得预期 AuthenticationException，托管入口返回 0。最小独立回归在 samples/Exceptions，以 SetCurrentStackTrace 记录异常后重新抛出并核对实例。仍未开启带符号的完整堆栈跟踪。
+
+## HTTPS 回环和拒绝未受信的证书
+
+运行 dotnet run --project samples/Https -c Release -p:VitaVerify=exit。测试在 Vita3K 内生成私有 CA，签发含 127.0.0.1 的临时服务端证书。SslStream 和 HttpClient 通过 IPv4 回环协商 TLS 1.2。仅信任测试根证书，禁用吊销和在线证书下载，验证回调只接受 SslPolicyErrors.None。首次请求必须收到正文 42。第二次清空受信列表，要求客户端抛出认证异常，证书链明确报告 PartialChain 或 UntrustedRoot，并且服务端没有收到有效 HTTP 请求。
+
+2026-12-16 23:40:45 加强错误断言后的 VPK 在单独便携实例运行，核对安装的 eboot.bin 和本轮日志，NAOT00021 输出 HTTPS loopback OK、Untrusted CA rejected PartialChain、managed-exit 0。未测试互联网、公共 CA 或真实设备。
