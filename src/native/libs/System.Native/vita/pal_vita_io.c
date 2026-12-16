@@ -96,7 +96,12 @@ int32_t SystemNative_FStat(intptr_t fd, FileStatus* output)
     return 0;
 }
 
-int32_t SystemNative_Close(intptr_t fd) { return close(fd); }
+void VitaRemoveDescriptor(int fd);
+int32_t SystemNative_Close(intptr_t fd)
+{
+    VitaRemoveDescriptor(fd);
+    return close(fd);
+}
 int32_t SystemNative_FSync(intptr_t fd) { return fsync(fd); }
 int32_t SystemNative_FTruncate(intptr_t fd, int64_t length)
 {
@@ -146,12 +151,29 @@ int32_t SystemNative_WriteToNonblocking(intptr_t fd, const void* buffer, int32_t
     return SystemNative_Write(fd, buffer, size);
 }
 
+int32_t SystemNative_FcntlGetFD(intptr_t fd) { return fcntl(fd, F_GETFD); }
+int32_t SystemNative_FcntlSetIsNonBlocking(intptr_t fd, int32_t value)
+{
+    int flags = fcntl(fd, F_GETFL);
+    if (flags < 0) return -1;
+    return fcntl(fd, F_SETFL, value ? flags | O_NONBLOCK : flags & ~O_NONBLOCK);
+}
+
 int32_t SystemNative_FcntlGetIsNonBlocking(intptr_t fd, int32_t* value)
 {
     int flags = fcntl(fd, F_GETFL);
     if (flags < 0) return -1;
     *value = (flags & O_NONBLOCK) != 0;
     return 0;
+}
+
+int32_t SystemNative_ReadLink(const char* path, char* output, int32_t size)
+{
+    // Vita mounts do not expose symbolic links. Preserve ENOENT for
+    // missing paths and report EINVAL for an existing non-link.
+    FileStatus status;
+    if (SystemNative_Stat(path, &status) == 0) errno = EINVAL;
+    return -1;
 }
 
 int32_t SystemNative_Unlink(const char* path)

@@ -33,3 +33,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 在含有 WindEngine 0.1.0-dev.95 及其托管依赖的本地 NuGet 源上执行 dotnet run --project tests/WindPackage -c Release -p:VitaVerify=exit "-p:RestoreSources=$HOME/.nuget/packages"。使用其他本地源时替换最后的路径。源码 SDK 自带的 NuGet.Config 默认清空外部源，普通项目遵循项目所在目录的 NuGet.Config。
 
 起初 PNG 解码缺 SystemNative_Realloc，补上 newlib realloc 和 calloc。2026-12-16 23:12:23，Vita3K NAOT00017 返回 0，StbImageSharp 用 System.IO 从 app0: 读取并解码 128×128 PNG，WindEngine.Graphics.Drawing.Color 核对首像素。此测试不包含 WindEngine 渲染后端或完整游戏。未修改引擎仓库。
+
+## System.Net.Sockets
+
+运行 ./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime，激活后 dotnet run --project samples/Sockets -c Release -p:VitaVerify=exit。复用上游 Unix 地址、选项、收发及错误转换，VitaSDK newlib 使用 IPv4。未实现的地址族和协议选项报告不支持。Vita 没有 FIONREAD，按需用非消费式 MSG_PEEK 查询数据。初次运行在 SocketAsyncEngine 收到 ENOSYS，接入 poll 和按方向重新激活的事件注册表，关闭描述符前撤销注册。参考 libnx 的就绪通知做法。
+
+2026-12-16 23:18:41 在 Vita3K NAOT00016 核对线程池客户端与主线程服务端的 TCP 37 → 42 往返、UDP 数据报 81、ConnectAsync、AcceptAsync 和 8 轮延迟发送与异步接收。Vita3K 报 managed-exit 0。首次异步连接时模拟器在连接过程中返回 SceNet EWOULDBLOCK，按 Unix 的等待连接约定映射为 EINPROGRESS。日志里的 0x80410123 是非阻塞等待，sceNetCtlInit 仍标为 Stub。测试仅用 127.0.0.1，不覆盖远端网络、IPv6、Unix 域套接字或 TLS。

@@ -7,6 +7,9 @@
 
 #include "pal_config.h"
 #include "pal_networking.h"
+#ifdef TARGET_VITA
+static void VitaRearm(int fd, int direction);
+#endif
 #include "pal_safecrt.h"
 #include "pal_utilities.h"
 #include <pal_networking_common.h>
@@ -38,12 +41,16 @@
 #include <net/if.h>
 #endif
 #include <string.h>
+#ifndef TARGET_VITA
 #include <sys/ioctl.h>
+#endif
 #include <sys/socket.h>
 #if HAVE_SYS_SOCKIO_H
 #include <sys/sockio.h>
 #endif
+#ifndef TARGET_VITA
 #include <sys/un.h>
+#endif
 #if defined(__APPLE__) && __APPLE__
 #include <sys/socketvar.h>
 #endif
@@ -162,11 +169,13 @@ enum
     INET6_ADDRSTRLEN_MANAGED = 65 // Managed code has a longer max IPv6 string length
 };
 
+#ifndef TARGET_VITA
 c_static_assert(GetHostErrorCodes_HOST_NOT_FOUND == HOST_NOT_FOUND);
 c_static_assert(GetHostErrorCodes_TRY_AGAIN == TRY_AGAIN);
 c_static_assert(GetHostErrorCodes_NO_RECOVERY == NO_RECOVERY);
 c_static_assert(GetHostErrorCodes_NO_DATA == NO_DATA);
 c_static_assert(GetHostErrorCodes_NO_ADDRESS == NO_ADDRESS);
+#endif
 c_static_assert(sizeof(uint8_t) == sizeof(char)); // We make casts from uint8_t to char so make sure it's legal
 
 // sizeof_member(struct foo, bar) is not valid C++.
@@ -738,7 +747,11 @@ int32_t SystemNative_GetSocketAddressSizes(int32_t* ipv4SocketAddressSize, int32
 
     *ipv4SocketAddressSize = sizeof(struct sockaddr_in);
     *ipv6SocketAddressSize = sizeof(struct sockaddr_in6);
+#ifdef TARGET_VITA
+    *udsSocketAddressSize = 0;
+#else
     *udsSocketAddressSize = sizeof(struct sockaddr_un);
+#endif
     *maxSocketAddressSize = sizeof(struct sockaddr_storage);
     return Error_SUCCESS;
 }
@@ -1109,10 +1122,12 @@ SystemNative_TryGetIPPacketInformation(MessageHeader* messageHeader, int32_t isI
         for (; controlMessage != NULL && controlMessage->cmsg_len > 0;
              controlMessage = GET_CMSG_NXTHDR(&header, controlMessage))
         {
+#ifndef TARGET_VITA
             if (controlMessage->cmsg_level == IPPROTO_IP && controlMessage->cmsg_type == IP_PKTINFO)
             {
                 return GetIPv4PacketInformation(controlMessage, packetInfo);
             }
+#endif
         }
     }
     else
@@ -1163,15 +1178,27 @@ static int8_t GetMulticastOptionName(int32_t multicastOption, int8_t isIPv6, int
     switch (multicastOption)
     {
         case MulticastOption_MULTICAST_ADD:
+#ifdef TARGET_VITA
+            *optionName = IP_ADD_MEMBERSHIP;
+#else
             *optionName = isIPv6 ? IPV6_ADD_MEMBERSHIP : IP_ADD_MEMBERSHIP;
+#endif
             return true;
 
         case MulticastOption_MULTICAST_DROP:
+#ifdef TARGET_VITA
+            *optionName = IP_DROP_MEMBERSHIP;
+#else
             *optionName = isIPv6 ? IPV6_DROP_MEMBERSHIP : IP_DROP_MEMBERSHIP;
+#endif
             return true;
 
         case MulticastOption_MULTICAST_IF:
+#ifdef TARGET_VITA
+            *optionName = IP_MULTICAST_IF;
+#else
             *optionName = isIPv6 ? IPV6_MULTICAST_IF : IP_MULTICAST_IF;
+#endif
             return true;
 
         default:
@@ -1266,6 +1293,9 @@ int32_t SystemNative_SetIPv4MulticastOption(intptr_t socket, int32_t multicastOp
 
 int32_t SystemNative_GetIPv6MulticastOption(intptr_t socket, int32_t multicastOption, IPv6MulticastOption* option)
 {
+#ifdef TARGET_VITA
+    return Error_EAFNOSUPPORT;
+#else
     if (option == NULL)
     {
         return Error_EFAULT;
@@ -1290,10 +1320,14 @@ int32_t SystemNative_GetIPv6MulticastOption(intptr_t socket, int32_t multicastOp
     ConvertIn6AddrToByteArray(&option->Address.Address[0], NUM_BYTES_IN_IPV6_ADDRESS, &opt.ipv6mr_multiaddr);
     option->InterfaceIndex = (int32_t)opt.ipv6mr_interface;
     return Error_SUCCESS;
+#endif
 }
 
 int32_t SystemNative_SetIPv6MulticastOption(intptr_t socket, int32_t multicastOption, IPv6MulticastOption* option)
 {
+#ifdef TARGET_VITA
+    return Error_EAFNOSUPPORT;
+#else
     if (option == NULL)
     {
         return Error_EFAULT;
@@ -1321,6 +1355,7 @@ int32_t SystemNative_SetIPv6MulticastOption(intptr_t socket, int32_t multicastOp
 
     int err = setsockopt(fd, IPPROTO_IPV6, optionName, &opt, sizeof(opt));
     return err == 0 ? Error_SUCCESS : SystemNative_ConvertErrorPlatformToPal(errno);
+#endif
 }
 
 #if defined(__APPLE__) && __APPLE__
@@ -1539,6 +1574,9 @@ int32_t SystemNative_Receive(intptr_t socket, void* buffer, int32_t bufferLen, i
 
     ssize_t res;
     while ((res = recv(fd, buffer, (size_t)bufferLen, socketFlags)) < 0 && errno == EINTR);
+#ifdef TARGET_VITA
+    if (res < 0) VitaRearm(fd, SocketEvents_SA_READ);
+#endif
 
     if (res != -1)
     {
@@ -1630,6 +1668,9 @@ int32_t SystemNative_ReceiveMessage(intptr_t socket, MessageHeader* messageHeade
     ConvertMessageHeaderToMsghdr(&header, messageHeader, fd);
 
     while ((res = recvmsg(fd, &header, socketFlags)) < 0 && errno == EINTR);
+#ifdef TARGET_VITA
+    if (res < 0) VitaRearm(fd, SocketEvents_SA_READ);
+#endif
 
     assert(header.msg_name == messageHeader->SocketAddress); // should still be the same location as set in ConvertMessageHeaderToMsghdr
     assert(header.msg_control == messageHeader->ControlBuffer);
@@ -1677,6 +1718,9 @@ int32_t SystemNative_Send(intptr_t socket, void* buffer, int32_t bufferLen, int3
     while ((res = send(fd, buffer, (size_t)bufferLen, socketFlags)) < 0 && (errno == EINTR || (errno == EPROTOTYPE && --maxProtoRetry > 0)));
 #else
     while ((res = send(fd, buffer, (size_t)bufferLen, socketFlags)) < 0 && errno == EINTR);
+#ifdef TARGET_VITA
+    if (res < 0) VitaRearm(fd, SocketEvents_SA_WRITE);
+#endif
 #endif
     if (res != -1)
     {
@@ -1717,6 +1761,9 @@ int32_t SystemNative_SendMessage(intptr_t socket, MessageHeader* messageHeader, 
     while ((res = sendmsg(fd, &header, socketFlags)) < 0 && (errno == EINTR || (errno == EPROTOTYPE && --maxProtoRetry > 0)));
 #else
     while ((res = sendmsg(fd, &header, socketFlags)) < 0 && errno == EINTR);
+#ifdef TARGET_VITA
+    if (res < 0) VitaRearm(fd, SocketEvents_SA_WRITE);
+#endif
 #endif
 #else // CMSG_SPACE
     // we will only use 0th buffer
@@ -1753,6 +1800,9 @@ int32_t SystemNative_Accept(intptr_t socket, uint8_t* socketAddress, int32_t* so
 #endif // !TARGET_WASI
 #else
     while ((accepted = accept(fd, (struct sockaddr*)socketAddress, &addrLen)) < 0 && errno == EINTR);
+#ifdef TARGET_VITA
+    if (accepted < 0) VitaRearm(fd, SocketEvents_SA_READ);
+#endif
 #if defined(FD_CLOEXEC)
     // macOS does not have accept4 but it can set _CLOEXEC on descriptor.
     // Unlike accept4 it is not atomic and the fd can leak child process.
@@ -1825,6 +1875,12 @@ int32_t SystemNative_Connect(intptr_t socket, uint8_t* socketAddress, int32_t so
 
     int err;
     while ((err = connect(fd, (struct sockaddr*)socketAddress, (socklen_t)socketAddressLen)) < 0 && errno == EINTR);
+#ifdef TARGET_VITA
+    // A nonblocking SceNet connection can report EWOULDBLOCK while
+    // waiting for completion. Unix SocketAsyncContext expects EINPROGRESS.
+    if (err < 0 && errno == EWOULDBLOCK) errno = EINPROGRESS;
+    if (err < 0) VitaRearm(fd, SocketEvents_SA_WRITE);
+#endif
     return err == 0 ? Error_SUCCESS : SystemNative_ConvertErrorPlatformToPal(errno);
 }
 
@@ -2059,9 +2115,11 @@ static bool TryGetPlatformSocketOption(int32_t socketOptionLevel, int32_t socket
 
             switch (socketOptionName)
             {
+#ifndef TARGET_VITA
                 case SocketOptionName_SO_IP_OPTIONS:
                     *optName = IP_OPTIONS;
                     return true;
+#endif
 
                 case SocketOptionName_SO_IP_HDRINCL:
                     *optName = IP_HDRINCL;
@@ -2131,14 +2189,17 @@ static bool TryGetPlatformSocketOption(int32_t socketOptionLevel, int32_t socket
                     return true;
 #endif
 
+#ifndef TARGET_VITA
                 case SocketOptionName_SO_IP_PKTINFO:
                     *optName = IP_PKTINFO;
                     return true;
+#endif
 
                 default:
                     return false;
             }
 
+#ifndef TARGET_VITA
         case SocketOptionLevel_SOL_IPV6:
             *optLevel = IPPROTO_IPV6;
 
@@ -2176,6 +2237,7 @@ static bool TryGetPlatformSocketOption(int32_t socketOptionLevel, int32_t socket
                 default:
                     return false;
             }
+#endif
 
         case SocketOptionLevel_SOL_TCP:
             *optLevel = IPPROTO_TCP;
@@ -2625,9 +2687,11 @@ static bool TryConvertProtocolTypePalToPlatform(int32_t palAddressFamily, int32_
                     return true;
 #endif
 
+#ifndef TARGET_VITA
                 case ProtocolType_PT_RAW:
                     *platformProtocolType = IPPROTO_RAW;
                     return true;
+#endif
 
                 default:
                     *platformProtocolType = (int)palProtocolType;
@@ -2662,9 +2726,11 @@ static bool TryConvertProtocolTypePalToPlatform(int32_t palAddressFamily, int32_
                     return true;
 #endif
 
+#ifndef TARGET_VITA
                 case ProtocolType_PT_RAW:
                     *platformProtocolType = IPPROTO_RAW;
                     return true;
+#endif
 
 #if defined(IPPROTO_DSTOPTS)
                 case ProtocolType_PT_DSTOPTS:
@@ -2769,9 +2835,11 @@ static bool TryConvertProtocolTypePlatformToPal(int32_t palAddressFamily, int pl
                     return true;
 #endif
 
+#ifndef TARGET_VITA
                 case IPPROTO_RAW:
                     *palProtocolType = ProtocolType_PT_RAW;
                     return true;
+#endif
 
                 default:
                     *palProtocolType = (int32_t)(intptr_t)palProtocolType;
@@ -2805,9 +2873,11 @@ static bool TryConvertProtocolTypePlatformToPal(int32_t palAddressFamily, int pl
                     return true;
 #endif
 
+#ifndef TARGET_VITA
                 case IPPROTO_RAW:
                     *palProtocolType = ProtocolType_PT_RAW;
                     return true;
+#endif
 
 #if defined(IPPROTO_DSTOPTS)
                 case IPPROTO_DSTOPTS:
@@ -2884,6 +2954,13 @@ int32_t SystemNative_Socket(int32_t addressFamily, int32_t socketType, int32_t p
 #endif
 #if defined(TARGET_WASI)
     platformSocketType |= SOCK_NONBLOCK; // WASI sockets are always non-blocking, because in ST we don't have another thread which could be blocked
+#endif
+#ifdef TARGET_VITA
+    if (platformAddressFamily != AF_INET)
+    {
+        *createdSocket = -1;
+        return Error_EAFNOSUPPORT;
+    }
 #endif
     *createdSocket = socket(platformAddressFamily, platformSocketType, platformProtocolType);
     if (*createdSocket == -1)
@@ -3014,6 +3091,29 @@ int32_t SystemNative_GetBytesAvailable(intptr_t socket, int32_t* available)
 
     int fd = ToFileDescriptor(socket);
 
+#ifdef TARGET_VITA
+    // VitaSDK has no FIONREAD. Peek without consuming the pending data.
+    int capacity = 2048;
+    int length;
+    do
+    {
+        void* tmp = malloc((size_t)capacity);
+        if (!tmp) return Error_ENOMEM;
+        length = recv(fd, tmp, (size_t)capacity, MSG_PEEK | MSG_DONTWAIT);
+        int error = errno;
+        free(tmp);
+        if (length < 0)
+        {
+            *available = 0;
+            return error == EAGAIN || error == EWOULDBLOCK ? Error_SUCCESS : SystemNative_ConvertErrorPlatformToPal(error);
+        }
+        if (length < capacity) break;
+        if (capacity > INT_MAX / 2) return Error_EOVERFLOW;
+        capacity *= 2;
+    } while (true);
+    *available = length;
+    return Error_SUCCESS;
+#else
     int result;
     int err;
     while ((err = ioctl(fd, FIONREAD, &result)) < 0 && errno == EINTR);
@@ -3025,6 +3125,7 @@ int32_t SystemNative_GetBytesAvailable(intptr_t socket, int32_t* available)
 
     *available = (int32_t)result;
     return Error_SUCCESS;
+#endif
 }
 
 int32_t SystemNative_Select(int* readFds, int readFdsCount, int* writeFds, int writeFdsCount,  int* errorFds, int errorFdsCount, int32_t microseconds, int maxFd, int* triggered)
@@ -3417,6 +3518,8 @@ static int32_t WaitForSocketEventsInner(int32_t port, SocketEvent* buffer, int32
     return Error_SUCCESS;
 }
 
+#elif defined(TARGET_VITA)
+#include "vita/pal_vita_events.h"
 #else // !HAVE_KQUEUE !HAVE_EPOLL
 
 static const size_t SocketEventBufferElementSize = 0;
@@ -3640,6 +3743,9 @@ void SystemNative_GetDomainSocketSizes(int32_t* pathOffset, int32_t* pathSize, i
     assert(pathSize != NULL);
     assert(addressSize != NULL);
 
+#ifdef TARGET_VITA
+    *pathOffset = *pathSize = *addressSize = 0;
+#else
     struct sockaddr_un domainSocket;
 
 #if HAVE_SOCKADDR_UN_SUN_PATH
@@ -3650,6 +3756,7 @@ void SystemNative_GetDomainSocketSizes(int32_t* pathOffset, int32_t* pathSize, i
     *pathSize = 0;
 #endif // HAVE_SOCKADDR_UN_SUN_PATH
     *addressSize = sizeof(domainSocket);
+#endif
 }
 
 int32_t SystemNative_GetMaximumAddressSize(void)

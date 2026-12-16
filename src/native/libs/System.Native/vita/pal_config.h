@@ -4,3 +4,4 @@
 #pragma once
 // VitaSDK uses newlib's XSI strerror_r.
 #define HAVE_GNU_STRERROR_R 0
+#define HAVE_SYS_POLL_H 1
