@@ -25,7 +25,7 @@ if ($env:VITA_VERIFY_NONCE) {
 }
 arm-vita-eabi-gcc @cpu -Wall -Werror -O2 -ffunction-sections -fdata-sections `
     "$root/src/native/framebuffer.c" "$root/src/native/divide.c" "$base.o" $startup `
-    '-Wl,-q,-z,nocopyreloc,--gc-sections,-z,noexecstack' @extra @libs -o "$base.elf"
+    '-Wl,--defsym=__sce_headroom=0x10000,-q,-z,nocopyreloc,--gc-sections,-z,noexecstack' @extra @libs -o "$base.elf"
 Assert-VitaInstructions "$base.elf"
 vita-elf-create "$base.elf" "$base.velf"
 vita-make-fself -s "$base.velf" "$Output/eboot.bin"
