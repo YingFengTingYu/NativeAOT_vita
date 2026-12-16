@@ -16,3 +16,7 @@ dotnet run --project samples/Hello -c Release
 VitaVerify 接受 8 位十六进制帧校验值，或 exit 要求托管程序返回 0。验证专用 VPK 放在 obj 下，包含链接器包装的托管入口及显示导入，普通 publish 不加入这些包装。每次生成随机标识，在本轮日志查找客体侧入口和结果，同时比较安装目录 eboot.bin 与打包输入的 SHA-256。超时 60 秒后失败，只结束本次启动的进程。模拟器日志保存在 portable/vita3k.log。
 
 2026-12-16 用 Vita3K v0.2.1 4661-1cc3d4b1a 通过 Hello。Windows ZIP 的 SHA-256 为 ed74303d789199909cfaef778e85c0994dbe506415d15bfbd2eb62a666d91399。可用 ./eng/vita3k.ps1 -Archive <路径> -Sha256 <哈希> 在新目录安装。测试使用空白便携目录，无额外系统固件。模拟器记录 _sceKernelGetThreadInfo 为 STUB，但随后到达托管入口，sceDisplaySetFrameBuf 成功，按行对 960 × 544 个 32 位像素做 FNV-1a 式异或和乘法得到 52ce8745，与 tests/collector.py 从 ARM 模型读取的帧一致。这个检查覆盖客体提交的缓冲区，尚未验证窗口合成、真实按键和真机显示。
+
+## 阻塞式 GC
+
+可运行 ./tests/vita3k.ps1 或分别用 dotnet run --project samples/FullHeap -c Release -p:VitaVerify=exit 和 dotnet run --project samples/HeapLimit -c Release -p:VitaVerify=exit。2026-12-16 在同一模拟器构建上两者均报告 managed-exit 0。FullHeap 构造静态 List<byte[]>，每轮分配 128 个 8 KiB 数组，保留 16 个，显式回收并检查首尾字节和总和，重复 32 轮。HeapLimit 在项目里指定 16 MiB，读回 GC.GetGCMemoryInfo 的 TotalAvailableMemoryBytes，累计分配 64 MiB 短命大数组后检查存活对象和提交量。测试覆盖受限堆正常运行，尚未验证耗尽内存后的恢复。

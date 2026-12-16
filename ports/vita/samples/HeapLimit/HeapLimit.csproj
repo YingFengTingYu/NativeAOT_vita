@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-vita</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <VitaTitleId>NAOT00004</VitaTitleId>
+    <VitaTitle>NativeAOT Heap Limit</VitaTitle>
+    <VitaGcHeapHardLimitMiB>16</VitaGcHeapHardLimitMiB>
+  </PropertyGroup>
+</Project>
