@@ -5,7 +5,12 @@ namespace System
     public unsafe class Object { private void* _methodTable; }
     public abstract class ValueType { }
     public abstract class Enum : ValueType { }
-    public abstract class Array { }
+    public abstract class Array
+    {
+        private readonly int _length;
+        public int Length => _length;
+    }
+    internal sealed class Array<T> : Array { }
     public abstract class Delegate { }
     public abstract class MulticastDelegate : Delegate { }
     public abstract class Attribute { }

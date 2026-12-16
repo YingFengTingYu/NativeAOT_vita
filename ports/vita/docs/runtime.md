@@ -72,3 +72,18 @@ Runtime/Full/CMakeLists.txt 的 ServerGC 库同时包含两个单元。以上为
 2026-12-16 使用 gc.elf 运行上游 Workstation GC。原生测试宿主执行静态构造器，初始化 RuntimeInstance、真正的空闲对象类型、堆和句柄表，注册主线程。分配一个 32 字节的无引用对象，用强、弱句柄共同引用它。强制第 2 代阻塞压缩回收，检查内容和句柄一致性。销毁强句柄后再次回收，检查弱句柄已清空并核实回收次数。通过。128 MiB 模拟普通内存预算下，默认初始分配为 50331648、102400 和 65536 字节。
 
 测试执行 ARM 指令，建模内核调用、启动后的 newlib TLS、sbrk、空环境和系统复制函数。跳过 .init_array 曾导致 GC 自旋锁未初始化，现逐个执行 ELF 构造器。GC 进程只允许单个托管线程。测试入口隔离了终结器线程，所有托管异常入口均中止测试。未覆盖终结器、托管栈根、C# 分配、Vita 装载器和真实调度。完整运行时的 InitializeGC 路径仍会要求初始化终结器。
+
+## C# 堆示例
+
+在系统 PowerShell 7 执行 setup 后可选运行 ./eng/gc-runtime.ps1 预编译阻塞式运行时。首次带 VitaEnableGC 的 publish 找不到静态库时也会自动构建。改过运行时源码后需手动重建。-Background 对照组的目标文件单独存放，不能替代默认静态库。
+
+```powershell
+./eng/corelib.ps1
+./eng/gc-runtime.ps1
+. ./activate.ps1
+dotnet publish ./samples/Heap -c Release -o ./artifacts/publish
+```
+
+2026-12-16 生成 Heap.vpk，标题 ID 为 NAOT00002。原型使用 Vita.CoreLib、上游 NativeAOT 的 ARM32 分配器、真实 P/Invoke 转换、保守栈根枚举和阻塞式分代 GC。用 ILC --runtimeopt GCSegmentSize=400000 以十六进制配置 4 MiB 分段。启动时必须调用 GCConfig::Initialize 读取设置，否则会按默认大小预留。分离汇编归档成员，避免 ld -r 合并 .text 后拉入未使用的接口分派代码。
+
+VitaEnableGC 当前是实验选项。仅测试单线程、局部变量持有的数组，禁止依赖托管静态根、终结器或异常恢复。分配失败、数组越界和托管异常会终止进程。此路径不含上游完整 System.Private.CoreLib。

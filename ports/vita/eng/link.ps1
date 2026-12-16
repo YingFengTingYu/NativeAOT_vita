@@ -8,9 +8,16 @@ $base = "$Output/$Name"
 Assert-VitaObject "$base.o"
 $libs = (Import-Csv "$root/bindings/api.tsv" -Delimiter "`t").library |
     Sort-Object -Unique | ForEach-Object { "-l${_}_stub" }
+$startup = "$root/src/native/startup.c"
+$extra = @()
+if ($env:VITA_GC -eq 'true') {
+    $startup = "$root/artifacts/sdk/vita-gc.a"
+    if (!(Test-Path $startup)) { & "$PSScriptRoot/gc-runtime.ps1" }
+    $extra = @('-lstdc++','-lm')
+}
 arm-vita-eabi-gcc @cpu -Wall -Werror -O2 -ffunction-sections -fdata-sections `
-    "$root/src/native/startup.c" "$root/src/native/divide.c" "$base.o" `
-    '-Wl,-q,-z,nocopyreloc,--gc-sections,-z,noexecstack' @libs -o "$base.elf"
+    "$root/src/native/framebuffer.c" "$root/src/native/divide.c" "$base.o" $startup `
+    '-Wl,-q,-z,nocopyreloc,--gc-sections,-z,noexecstack' @extra @libs -o "$base.elf"
 Assert-VitaInstructions "$base.elf"
 vita-elf-create "$base.elf" "$base.velf"
 vita-make-fself -s "$base.velf" "$Output/eboot.bin"

@@ -3,6 +3,11 @@ param([switch]$CompareServer, [switch]$Background)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 . "$PSScriptRoot/runtime-config.ps1" -Background:$Background
+if ($Background) {
+    $build = "$build/background"
+    New-Item -ItemType Directory -Force $build | Out-Null
+}
+
 $asm = @("$clr/runtime/arm/AllocFast.S","$clr/runtime/arm/WriteBarriers.S") +
     (Get-ChildItem "$runtime/arm/*.S").FullName
 foreach ($source in $asm) {
