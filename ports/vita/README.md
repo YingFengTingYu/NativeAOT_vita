@@ -55,6 +55,28 @@ static class Program
 </ItemGroup>
 ```
 
+## 多项目和 NuGet
+
+应用仍使用 `net11.0-vita` 和 `OutputType=Exe`。类库可以使用相同目标框架，省略 `OutputType`。可移植的纯托管类库也可以使用 `net11.0` 或兼容的 .NET Standard 目标。直接在项目文件加入引用，例如引用相邻目录的类库和用于图片解码的包。
+
+```xml
+<ItemGroup>
+  <ProjectReference Include="../Game/Game.csproj" />
+  <PackageReference Include="StbImageSharp" Version="2.30.16" />
+</ItemGroup>
+```
+
+在应用目录执行 `dotnet publish` 或 `dotnet run` 即可。还原遵循项目的 NuGet.Config。SDK 目录的配置默认清空包源，推荐在 SDK 目录外创建应用。也可以先用 `dotnet restore --source <本地源路径>` 再执行 `dotnet publish --no-restore`。发布会从 MSBuild 获取直接和传递依赖的运行时实现。含桌面原生库、运行时生成代码或依赖未移植系统接口的包仍需单独适配。
+
+## 标准库
+
+- [JSON 和 LINQ](samples/Json/Program.cs) 使用 System.Text.Json 源生成上下文。默认关闭反射序列化。
+- [文件与控制台](samples/Files/Program.cs) 支持读取 app0 包内容和在 ux0 上写入存档。相对路径默认位于 app0。用户目录为 `/ux0:/data/<VitaTitleId>`。Console 输出经 Vita 调试日志显示。
+- [压缩](samples/Compression/Program.cs) 已测 Deflate、GZip、Brotli、Zstandard 和 ZIP。
+- [Socket](samples/Sockets/Program.cs)、[HTTP](samples/Http/Program.cs)、[加密](samples/Crypto/Program.cs) 和 [HTTPS](samples/Https/Program.cs) 的验证范围限于模拟器和 IPv4 回环。随附 VitaSDK 的 OpenSSL 1.1.1 用于实验，未附公共根证书集合。请勿用于生产或不受信任的网络。见 [OpenSSL 声明](docs/OpenSSL-LICENSE.txt)。
+
+各项复现命令、包来源和已知限制见[托管依赖与标准库](docs/libraries.md)。
+
 ## 托管多线程
 
 默认运行时可直接使用 `Thread`、`ThreadPool.QueueUserWorkItem`、`Task.Run`、`Task.Delay` 和 `await`。工作线程默认栈为 512 KiB，可通过 Thread 构造函数指定大小。终结器栈为 256 KiB。线程、栈和内核对象均占用 Vita 资源，请优先复用线程池。下面三条命令在激活后的 SDK 目录执行。
@@ -72,7 +94,7 @@ dotnet run --project samples/ThreadStress -c Release -p:VitaVerify=exit
 - ILC 目标为 Vita ARM32。Cortex-A9 使用 Thumb-2、VFPv3、NEON 和硬浮点 ABI。发布会检查 SDIV、UDIV 和不兼容的重定位。
 - 完整 CoreLib、TypeLoader 和 Reflection.Execution 从固定上游源码构建。VitaSDK 编译本机运行时、线程和内存适配层。采用单堆、阻塞式 Workstation GC，保守扫描栈根。已验证[静态根和泛型](samples/FullHeap/Program.cs)、[16 MiB 受限堆和分配失败恢复](samples/HeapLimit/Program.cs)、[异常](samples/Exceptions/Program.cs)及[终结器](samples/Finalizers/Program.cs)。
 - 绑定覆盖固定 VitaSDK 下 144 个用户态头和 28 个共享头。2,309 个函数及一个变量地址通过托管引用和 ELF 符号检查。6 个 C 可变参数函数仅提供固定字符串桥。详见[绑定与 ABI](docs/sdk.md)及[入口清单](bindings/sdk.tsv)。
-- 仅支持静态链接、裁剪后的反射元数据和固定区域设置。目前支持主线程和运行时创建的线程。未支持外部原生线程直接回调托管代码、硬件异常转发、动态代码或完整 Unix PAL。工作负载随附的托管引用为 CoreLib 和 Vita，不保证通用桌面 .NET 包可用。链接器会提示 CLR 内部 32 位枚举与 VitaSDK 短枚举的差异，SDK 侧 ABI 有独立测试。
+- 仅支持静态链接、裁剪后的反射元数据和固定区域设置。目前支持主线程和运行时创建的线程。未支持外部原生线程直接回调托管代码、硬件异常转发、动态代码或完整 Unix PAL。编译使用 .NET 11.0.1 标准引用集和 Vita.dll，涉及系统调用的成员需按实际运行结果判断。链接器会提示 CLR 内部 32 位枚举与 VitaSDK 短枚举的差异，SDK 侧 ABI 有独立测试。
 - 已验证 CPU 模型和 Vita3K，尚未验证真机。所有入口可链接不代表每个系统模块都能在模拟器或任意固件使用。精简的 `VitaRuntime=Bootstrap` 仅用于早期移植回归。
 
 ## 从源码构建
@@ -98,6 +120,6 @@ python -m pip install --only-binary=:all: --target .tools/python unicorn==2.1.4 
 
 ## 版本和参考
 
-- [dotnet/runtime release/11.0 @ 81b3306](https://github.com/dotnet/runtime/tree/81b3306e17ccc2f3f29c7ffa492fa03a46fca299) 与 [NativeAOT_libnx](https://github.com/YingFengTingYu/NativeAOT_libnx/tree/d34f1d9b41a/ports/libnx) 共用起点。完整运行时的宿主 ARM32 交叉 JIT 从同一源码构建，jitinterface 来自 runtime.win-x64.Microsoft.DotNet.ILCompiler 11.0.1。没有使用 Linux ARM 运行时包。
+- [dotnet/runtime release/11.0 @ 81b3306](https://github.com/dotnet/runtime/tree/81b3306e17ccc2f3f29c7ffa492fa03a46fca299) 与 [NativeAOT_libnx](https://github.com/YingFengTingYu/NativeAOT_libnx/tree/d34f1d9b41a/ports/libnx) 共用起点。完整运行时的宿主 ARM32 交叉 JIT 从同一源码构建，jitinterface 来自 runtime.win-x64.Microsoft.DotNet.ILCompiler 11.0.1。从固定哈希的 Microsoft.NETCore.App.Runtime.NativeAOT.linux-arm 11.0.1 提取 180 个纯 IL 程序集，不使用其中的本机文件、CoreLib、TypeLoader 或 Reflection.Execution。
 - [VitaSDK snapshot 20261207.996.1](https://github.com/vitasdk/autobuilds/releases/tag/sdk-snapshot-20261207.996.1) 使用 arm-vita-eabi-gcc 15.2.0。下载归档的哈希在源码树的 eng/setup.ps1。
 - [vita-mono-port](https://github.com/Duro02/vita-mono-port/blob/25f5731db06e636045c764243868ba168874049c/vita-shim/vita-shim.c) 提供了 Vita 内存块与线程栈处理的参考。此 SDK 运行 .NET 11 NativeAOT。

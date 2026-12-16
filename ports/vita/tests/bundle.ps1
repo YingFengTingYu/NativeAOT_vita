@@ -41,6 +41,8 @@ try {
         dotnet run --project "$sdk/samples/Devices" -c Release -p:VitaVerify=exit
         dotnet run --project "$sdk/samples/HeapLimit" -c Release -p:VitaVerify=exit
         & "$PSScriptRoot/threading.ps1" -SdkRoot $sdk
+        & "$PSScriptRoot/libraries.ps1" -SdkRoot $sdk
     }
+    & "$PSScriptRoot/references.ps1" -SdkRoot $sdk -Emulator:([bool]$EmulatorArchive)
     Write-Host "PASS clean SDK installation, two-file template and publish -> $package"
 } finally { Pop-Location }

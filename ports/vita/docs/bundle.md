@@ -1,6 +1,6 @@
 # Windows x64 本地工作负载
 
-使用 PowerShell 7.3+、tar.exe 和 x64 .NET SDK 11.0.101。SDK ZIP 内含 Vita 的 ILC、CoreLib、ARM32 静态库、生成绑定、VitaSDK 工具归档、工作负载包和样例。模拟器独立安装。没有向 NuGet、GitHub Release 或 main 发布。
+使用 PowerShell 7.3+、tar.exe 和 x64 .NET SDK 11.0.101。SDK ZIP 内含 Vita 的 ILC、CoreLib、180 个纯 IL 框架程序集、包含压缩及 OpenSSL 适配的 ARM32 静态库、生成绑定、VitaSDK 工具归档、工作负载包和样例。模拟器独立安装。没有向 NuGet、GitHub Release 或 main 发布。
 
 ## 从压缩包安装
 
@@ -19,6 +19,8 @@ dotnet publish ../Hello
 ```
 
 激活只影响当前进程及其子进程。新终端重新点载 activate.ps1。安装器从系统 SDK 复制宿主、编译工具、参考包和标准清单到私有 CLI，校验解压后的文件并从本地源安装工作负载。应用开发不需要源码树、Python、CMake 或编译 .NET 运行时。可用 ./eng/vita3k.ps1 安装[独立便携模拟器](vita3k.md)，再执行 dotnet run --project ../Hello。
+
+包源配置、支持范围及本地 HTTPS 的实验限制见[标准库记录](libraries.md)。全新安装测试使用独立 NuGet 缓存，并在带空格的目录创建本地包源，检验多项目和包的传递依赖。传入模拟器参数时还会安装运行各个标准库样例，校验本轮退出码和日志证据。
 
 ## 维护者复验
 
