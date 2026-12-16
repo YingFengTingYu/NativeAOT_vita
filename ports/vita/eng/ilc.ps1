@@ -9,6 +9,8 @@ if ($env:VITA_GC -eq 'true') {
     $options = @('--runtimeopt','gcConservative=1','--runtimeopt','gcConcurrent=0',
                  '--runtimeopt','GCSegmentSize=400000')
 }
-& "$root/../../artifacts/bin/coreclr/windows.x64.Release/ilc/ilc.exe" $Assembly "-r:$CoreLib" `
+$ilc = "$root/../../artifacts/bin/coreclr/windows.x64.Release/ilc/ilc.exe"
+if (Test-Path "$root/.tools/compiler/ilc.exe") { $ilc = "$root/.tools/compiler/ilc.exe" }
+& $ilc $Assembly "-r:$CoreLib" `
     --systemmodule Vita.CoreLib --targetos vita --targetarch arm -O --noscan `
     --warnaserror --reflectiondata none --directpinvoke __Internal @options "-o:$Output"

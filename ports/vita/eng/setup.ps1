@@ -61,5 +61,6 @@ try {
 & "$PSScriptRoot/full-corelib.ps1"
 & "$PSScriptRoot/sdk-libs.ps1"
 & "$PSScriptRoot/full-runtime.ps1"
+& "$PSScriptRoot/gc-runtime.ps1" -ReuseRuntime
 & "$PSScriptRoot/private-cli.ps1"
 & "$PSScriptRoot/workload.ps1"
