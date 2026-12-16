@@ -19,7 +19,7 @@ VitaVerify 接受 8 位十六进制帧校验值，或 exit 要求托管程序返
 
 ## 阻塞式 GC
 
-可运行 ./tests/vita3k.ps1 或分别用 dotnet run --project samples/FullHeap -c Release -p:VitaVerify=exit 和 dotnet run --project samples/HeapLimit -c Release -p:VitaVerify=exit。2026-12-16 在同一模拟器构建上两者均报告 managed-exit 0。FullHeap 构造静态 List<byte[]>，每轮分配 128 个 8 KiB 数组，保留 16 个，显式回收并检查首尾字节和总和，重复 32 轮。HeapLimit 在项目里指定 16 MiB，读回 GC.GetGCMemoryInfo 的 TotalAvailableMemoryBytes，累计分配 64 MiB 短命大数组后检查存活对象和提交量。测试覆盖受限堆正常运行，尚未验证耗尽内存后的恢复。
+可运行 ./tests/vita3k.ps1 或分别用 dotnet run --project samples/FullHeap -c Release -p:VitaVerify=exit 和 dotnet run --project samples/HeapLimit -c Release -p:VitaVerify=exit。2026-12-16 在同一模拟器构建上两者均报告 managed-exit 0。FullHeap 构造静态 List<byte[]>，每轮分配 128 个 8 KiB 数组，保留 16 个，显式回收并检查首尾字节和总和，重复 32 轮。HeapLimit 在项目里指定 16 MiB，读回 GC.GetGCMemoryInfo 的 TotalAvailableMemoryBytes，累计分配 64 MiB 短命大数组后检查存活对象和提交量。后续增加了超限分配和异常后的恢复，详见 [运行时记录](runtime.md)。
 
 ## 负例与运行时行为
 

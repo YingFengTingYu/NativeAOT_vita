@@ -1,6 +1,6 @@
 # 完整运行时进度
 
-实验在 `ports/vita` 下运行，使用已执行 setup 的仓库和系统 .NET 11.0.101。默认发布仍采用独立的 Hello 路径。实验产物在 artifacts/runtime 下。
+实验在 `ports/vita` 下运行，使用已执行 setup 的仓库和系统 .NET 11.0.101。默认发布使用完整库。以下各阶段按时间记录，早期失败的后续处置在文末。构建中间产物在 artifacts/runtime 下。
 
 ## 上游 CoreLib 与堆测试
 
@@ -10,7 +10,7 @@
 
 固定源码中的 System.Private.CoreLib 使用 ARM32 Unix 源文件构建。MSBuild 的 TargetOS=linux 仅用于选择托管源码，不能据此把其中的 Unix 系统调用视为已支持。没有链接 Linux ARM runtime pack。VitaSDK 的预处理器从上游 AsmOffsets.h 生成同一组 C# 和汇编常量。初次缺失 AsmOffsets.cs 会报 CS2001。
 
-2026-12-16 构建成功。测试使用真实的 List<byte[]>，分配 128 个 8 KiB 数组，保留 16 个并调用 GC.Collect，预期保留数据之和为 960。首次 ILC 生成 Heap.o 后发现 274 对 MOVW/MOVT PREL 和 171 个未解析导入。尚未执行这个完整 CoreLib 测试。
+2026-12-16 构建成功。测试使用真实的 List<byte[]>，分配 128 个 8 KiB 数组，保留 16 个并调用 GC.Collect，预期保留数据之和为 960。首次 ILC 生成 Heap.o 后发现 274 对 MOVW/MOVT PREL 和 171 个未解析导入。当时还没有可运行的完整 CoreLib 测试。
 
 ARMEmitter 生成的辅助代码也需要 Vita 的绝对地址 MOVW/MOVT。重建 ILC 后运行 ./eng/full-corelib.ps1 -SkipBuild，Heap.o 通过 Assert-VitaObject，PREL MOVW/MOVT 为 0，仍有 171 个导入。该检查包括 CPU 属性及硬件整数除法指令。
 
@@ -134,3 +134,11 @@ VitaSDK 转换完整库时拒绝 R_ARM_THM_JUMP19，最小复现是 GcProbe.S �
 ### 默认发布完整库
 
 2026-12-16 在工具链已构建的源码树中运行 ./eng/sdk-libs.ps1 和 . ./activate.ps1，再执行 dotnet publish ./samples/Hello -c Release -o ./artifacts/publish。完整库走共享的 eng/full-ilc.ps1，Vita.dll 直接引用源码 System.Private.CoreLib。设置 $env:PYTHONPATH="$pwd/.tools/python" 后运行 python tests/collector.py samples/Hello/obj/Release/net11.0-vita/vita/Hello.elf artifacts/publish/Hello.vpk --full --hello --rebase，检查重定位、托管入口、首字母 H 的像素、VBlank 与 START 后返回 0，均已通过。Bootstrap 回归用 -p:VitaRuntime=Bootstrap。链接器仍会提示运行时内部的 32 位枚举与 VitaSDK 的短枚举混用，跨边界结构和参数需独立验证。
+
+### 超限分配和异常初始化
+
+2026-12-16 重新执行 eng/setup.ps1 时发现 eng/full-ilc.ps1 在目录只有一个引用时把字符串逐字符传给了 ILC，报 No files matching -。现强制引用集合为数组，复测 ./eng/full-corelib.ps1 -SkipBuild 以及 ./tests/full.ps1 -ReuseRuntime 均已通过。
+
+在原本 16 MiB 上限的 HeapLimit 样例增加 new byte[17 * 1024 * 1024]，原版本会进入 RhExceptionHandling_FailedAllocation、GetClasslibException 和 RhpFallbackFailFast。Vita3K 记录的 _kill_r 中 udf 是终止结果。对照 System/RuntimeExceptionHelpers.cs 的 SafeToPerformRichExceptionSupport 和 Microsoft.NETCore.Native.targets，发现只初始化 CoreLib 会使反射执行环境为空，GetRuntimeException 因此返回 null。显式 throw 测试无法发现这条差异。
+
+现在构建上游 System.Private.Reflection.Execution 项目及其传递引用 System.Private.TypeLoader、System.Private.CoreLib。ILC 使用默认的裁剪元数据策略，按 CoreLib、TypeLoader、Reflection.Execution 的顺序执行自动初始化。未启用堆栈跟踪。用 dotnet run --project samples/HeapLimit -c Release -p:VitaVerify=exit 复测，Vita3K 报告 managed-exit 0。样例必须捕获实际的 OutOfMemoryException，再显式回收、分配 4 KiB 数组并读回原有对象的标记，才会返回成功。此测试不覆盖系统内存完全耗尽。

@@ -17,11 +17,12 @@ $options = @("--runtimeopt:GCSegmentSize=$('{0:x}' -f ($SegmentMiB * 1MB))")
 if ($HeapLimitMiB) {
     $options += "--runtimeopt:GCHeapHardLimit=$('{0:x}' -f ($HeapLimitMiB * 1MB))"
 }
-$references = Get-ChildItem -LiteralPath $Sdk -Filter '*.dll' | ForEach-Object { "-r:$($_.FullName)" }
+$references = @(Get-ChildItem -LiteralPath $Sdk -Filter '*.dll' | ForEach-Object { "-r:$($_.FullName)" })
 & $ilc $Assembly @references @options `
-    --targetos vita --targetarch arm --Os --reflectiondata none --directpinvoke System.Native `
+    --targetos vita --targetarch arm --Os --directpinvoke System.Native `
     --directpinvoke __Internal --noinlinetls --generateunmanagedentrypoints:System.Private.CoreLib,HIDDEN `
-    --initassembly:System.Private.CoreLib --runtimeopt:gcConservative=1 --runtimeopt:gcConcurrent=0 `
+    --initassembly:System.Private.CoreLib --initassembly:System.Private.TypeLoader `
+    --initassembly:System.Private.Reflection.Execution --runtimeopt:gcConservative=1 --runtimeopt:gcConcurrent=0 `
     --feature:System.Diagnostics.Tracing.EventSource.IsSupported=false `
     --feature:System.Diagnostics.Debugger.IsSupported=false --feature:System.Diagnostics.StackTrace.IsSupported=false `
     --feature:System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported=false `

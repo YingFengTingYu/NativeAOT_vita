@@ -19,6 +19,17 @@ static class Program
         }
         GC.Collect();
         if (GC.GetGCMemoryInfo().TotalCommittedBytes > limit) return 13;
-        return keep[123] == 42 ? 0 : 14;
+        try
+        {
+            GC.KeepAlive(new byte[limit + 1024 * 1024]);
+            return 15;
+        }
+        catch (OutOfMemoryException)
+        {
+            GC.Collect();
+            var after = new byte[4096];
+            after[0] = keep[123];
+            return after[0] == 42 ? 0 : 14;
+        }
     }
 }
