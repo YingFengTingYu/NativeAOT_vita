@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-vita</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <VitaTitleId>NAOT00032</VitaTitleId>
+    <VitaTitle>NativeAOT Globalization</VitaTitle>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <VitaTimeZones>true</VitaTimeZones>
+  </PropertyGroup>
+</Project>
