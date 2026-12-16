@@ -13,7 +13,13 @@
     <FrameworkReference Include="Microsoft.NETCore.App" IsImplicitlyDefined="true" />
     <Reference Include="Vita" HintPath="$(VitaPortRoot)/artifacts/sdk/full/Vita.dll" Private="false" />
   </ItemGroup>
+  <ItemGroup Condition="'$(VitaTimeZones)' == 'true' And '$(OutputType)' == 'Exe'">
+    <VitaAsset Include="$(VitaPortRoot)/artifacts/sdk/zoneinfo-2026.2/**/*">
+      <PackagePath>usr/share/zoneinfo/%(RecursiveDir)%(Filename)%(Extension)</PackagePath>
+    </VitaAsset>
+  </ItemGroup>
   <Target Name="CheckVitaRuntime" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(VitaTimeZones)' == 'true' And !Exists('$(VitaPortRoot)/artifacts/sdk/zoneinfo-2026.2/zone.tab')" Text="Missing Vita time zone data. Run eng/zones.ps1 or reinstall the SDK." />
     <Error Condition="'$(VitaRuntime)' != 'Full' And '$(VitaRuntime)' != 'Bootstrap'" Text="VitaRuntime must be Full or Bootstrap." />
     <Error Condition="'$(VitaRuntime)' == 'Full' And !Exists('$(VitaPortRoot)/artifacts/sdk/full/vita-full.a')" Text="Vita runtime archive missing. Run setup.ps1 or install the Vita workload." />
   </Target>

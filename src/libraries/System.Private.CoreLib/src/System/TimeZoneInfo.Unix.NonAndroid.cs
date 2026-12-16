@@ -24,10 +24,28 @@ namespace System
         private static readonly bool UseEmbeddedTzDatabase = string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TimeZoneDirectoryEnvironmentVariable));
 #endif
 
+#if TARGET_VITA
+        [LibraryImport("System.Native", EntryPoint = "SystemNative_VitaLocalOffsetMinutes")]
+        private static partial int GetVitaLocalOffsetMinutes();
+#endif
+
         private static TimeZoneInfo GetLocalTimeZoneCore()
         {
             if (Invariant) return Utc;
 
+#if TARGET_VITA
+            // The device reports an offset, not an IANA zone. A caller-supplied
+            // TZ still goes through the standard Unix TZif implementation.
+            if (GetTzEnvironmentVariable() == null)
+            {
+                int minutes = GetVitaLocalOffsetMinutes();
+                if (minutes == 0 || minutes < -14 * 60 || minutes > 14 * 60)
+                    return Utc;
+                var offset = TimeSpan.FromMinutes(minutes);
+                string name = FormattableString.Invariant($"UTC{(minutes < 0 ? '-' : '+')}{Math.Abs(minutes) / 60:00}:{Math.Abs(minutes) % 60:00}");
+                return CreateCustomTimeZone(name, offset, name, name);
+            }
+#endif
             // Without Registry support, create the TimeZoneInfo from a TZ file
             return GetLocalTimeZoneFromTzFile();
         }

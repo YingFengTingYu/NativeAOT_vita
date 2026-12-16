@@ -31,7 +31,8 @@ foreach ($lib in $bcl) { Copy-VitaBundleFile "artifacts/sdk/full/bcl/$($lib.Name
 foreach ($name in 'arm','full-ilc','ilc','link','pack','private-cli','publish','run','vita3k','workload') {
     Copy-VitaBundleFile "eng/$name.ps1"
 }
-foreach ($folder in 'assets','docs','samples') {
+if (!(Test-Path "$root/artifacts/sdk/zoneinfo-2026.2/zone.tab")) { throw 'Run eng/zones.ps1 first' }
+foreach ($folder in 'assets','docs','samples','artifacts/sdk/zoneinfo-2026.2') {
     Get-ChildItem "$root/$folder" -File -Recurse |
         Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' } |
         ForEach-Object { Copy-VitaBundleFile ([IO.Path]::GetRelativePath($root,$_.FullName)) }

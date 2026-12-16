@@ -105,3 +105,9 @@ dotnet run --project tests/References/App -c Release -p:VitaVerify=exit 在 Vita
 ## 匿名管道
 
 执行 ./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime 后，激活并执行 dotnet run --project samples/Pipes -c Release -p:VitaVerify=exit。第一轮 AnonymousPipeServerStream 创建成功，客户端在 PipeStream.ValidateHandleIsPipe 收到 UnauthorizedAccessException。newlib 的 fstat 无法识别消息管道，改为跟踪 pipe 和 dup 产生的端点并在 close 之前删除记录。普通文件仍交给 fstat 处理。2026-12-17 00:14:29 Vita3K NAOT00025 通过真实 newlib 管道从 Task.Run 写入，在客户端 ReadExactly 并逐字节核对。没有提供命名管道和跨进程继承，不能设置内核管道容量。
+
+## 设备时间和 IANA 时区
+
+运行 ./eng/zones.ps1、./eng/full-corelib.ps1、./eng/sdk-libs.ps1、./eng/system-native.ps1 和 ./eng/full-runtime.ps1 -ReuseRuntime。激活后执行 dotnet run --project samples/Zones -c Release -p:VitaVerify=exit。未设置 TZ 时由 Vita RTC 的同一时刻 UTC 和本地刻度取得当前分钟偏移。未能读取时使用 UTC。设备偏移本身没有历史或夏令时规则，当前偏移改变后需要 TimeZoneInfo.ClearCachedData()。
+
+可在应用属性组开启 <VitaTimeZones>true</VitaTimeZones>。构建从按 SHA-256 固定的 PyPI tzdata 2026.2 读取 TZif 数据、zone.tab 和许可文件。独立 SDK 已包含它们，按需随应用安装到 app0:/usr/share/zoneinfo。支持 TimeZoneInfo.FindSystemTimeZoneById 和 TZ 环境变量。2026-12-17 00:16:51 Vita3K NAOT00026 核对实际设备偏移 UTC+08:00、上海 +8、纽约冬季 -5 和夏季 -4，以及 TZ=Asia/Shanghai 后的本地时间转换，返回 0。这项支持没有启用 ICU。

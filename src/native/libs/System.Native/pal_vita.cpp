@@ -7,6 +7,7 @@
 #include <psp2/kernel/cpu.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/rng.h>
+#include <psp2/rtc.h>
 #include <errno.h>
 #include <malloc.h>
 #include <stdio.h>
@@ -102,6 +103,18 @@ void* SystemNative_AlignedRealloc(void* p, uintptr_t alignment, uintptr_t size)
         free(p);
     }
     return next;
+}
+
+int32_t SystemNative_VitaLocalOffsetMinutes()
+{
+    SceRtcTick utc{}, local{};
+    int64_t hz = sceRtcGetTickResolution();
+    if (hz <= 0 || sceRtcGetCurrentTick(&utc) < 0 || sceRtcConvertUtcToLocalTime(&utc, &local) < 0)
+        return INT32_MIN;
+    int64_t delta = static_cast<int64_t>(local.tick) - static_cast<int64_t>(utc.tick);
+    if (delta < -14 * 3600 * hz || delta > 14 * 3600 * hz)
+        return INT32_MIN;
+    return static_cast<int32_t>(delta / (60 * hz));
 }
 
 int32_t SystemNative_GetPid() { return sceKernelGetProcessId(); }
