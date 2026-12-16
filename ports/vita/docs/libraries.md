@@ -163,3 +163,7 @@ VitaSDK 包 icu4c-73.2-1-vita 的库缺少 ubrk 和 usearch 接口。脚本固�
 ## 时间戳变更通知回归
 
 在原 Watch 示例中先创建 timestamp.txt 并开启监听，只调用 File.SetLastWriteTimeUtc。2026-12-17 00:41:58 Vita3K 复现等待 3 秒超时并退出 6。旧版合并 IN_ATTRIB 和 IN_MODIFY，使 .NET FileSystemWatcher 的单事件分派无法匹配。文件名和文件句柄的时间戳设置成功后现仅发送 IN_ATTRIB。执行 ./eng/system-native.ps1、./eng/full-runtime.ps1 -ReuseRuntime 并激活后用 dotnet run --project samples/Watch -c Release -p:VitaVerify=exit 复测。00:42:32 时间戳、创建、内容修改、改名、删除五项均已收到，退出 0。
+
+## 共享可写视图反例
+
+2026-12-17 00:42:51，dotnet run --project samples/Views -c Release -p:VitaVerify=exit 在 Vita3K NAOT00031 额外确认 ReadWrite 文件可以打开，但请求共享可写视图会抛出 IOException。若意外返回有效视图，样例会退出 5。离线套件同时要求此处的失败证据和 Watch 的时间戳事件。

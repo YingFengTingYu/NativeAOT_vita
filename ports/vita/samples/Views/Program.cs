@@ -24,6 +24,16 @@ try
     }
     if (!File.ReadAllBytes(file).AsSpan().SequenceEqual(bytes)) return 3;
     Console.WriteLine("Copy-on-write isolation OK");
+    using var writable = MemoryMappedFile.CreateFromFile(file, FileMode.Open, null, 0, MemoryMappedFileAccess.ReadWrite);
+    try
+    {
+        using var unsupported = writable.CreateViewAccessor(0, 128, MemoryMappedFileAccess.ReadWrite);
+        return 5;
+    }
+    catch (IOException error)
+    {
+        Console.WriteLine("Shared writes rejected " + error.GetType().Name);
+    }
     return 0;
 }
 catch (Exception e)
