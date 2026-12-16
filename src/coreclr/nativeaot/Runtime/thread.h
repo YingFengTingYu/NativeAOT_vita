@@ -153,6 +153,8 @@ struct RuntimeThreadLocals
 #endif
 #ifdef TARGET_WINDOWS
     HANDLE                  m_hOSThread;                           // WARNING: this may legitimately be INVALID_HANDLE_VALUE
+#elif defined(TARGET_VITA)
+    int32_t                 m_hOSThread; // SceUID
 #else
     pthread_t               m_hOSThread;
 #endif
@@ -387,6 +389,8 @@ public:
 
 #ifdef TARGET_WINDOWS
     HANDLE              GetOSThreadHandle() { return m_hOSThread; }
+#elif defined(TARGET_VITA)
+    int32_t             GetOSThreadHandle() { return m_hOSThread; }
 #else
     pthread_t           GetOSThreadHandle() { return m_hOSThread; }
 #endif

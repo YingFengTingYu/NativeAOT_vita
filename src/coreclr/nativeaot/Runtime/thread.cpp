@@ -313,6 +313,8 @@ void Thread::Construct()
                        0,      // ignored
                        FALSE,  // inherit
                        DUPLICATE_SAME_ACCESS);
+#elif defined(TARGET_VITA)
+    m_hOSThread = static_cast<int32_t>(m_threadId);
 #else
     m_hOSThread = pthread_self();
 #endif

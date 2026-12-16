@@ -131,3 +131,32 @@ void minipal_mutex_leave(minipal_mutex* m)
     if (sceKernelUnlockMutex(MutexId(m), 1) < 0)
         abort();
 }
+
+void PalAttachThread(void* thread)
+{
+    static void* owner;
+    void* expected = nullptr;
+    if (!thread || !__atomic_compare_exchange_n(&owner, &expected, thread, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST))
+        abort();
+}
+
+bool PalGetMaximumStackBounds(void** low, void** high)
+{
+    SceKernelThreadInfo info = {};
+    info.size = sizeof(info);
+    if (sceKernelGetThreadInfo(sceKernelGetThreadId(), &info) < 0 || !info.stack || info.stackSize <= 0)
+        return false;
+    *low = info.stack;
+    *high = static_cast<uint8_t*>(info.stack) + info.stackSize;
+    return true;
+}
+
+void PalPrintFatalError(const char* message)
+{
+    fputs(message, stderr);
+}
+
+extern "C" size_t minipal_get_current_thread_id_no_cache()
+{
+    return static_cast<size_t>(PalGetCurrentOSThreadId());
+}

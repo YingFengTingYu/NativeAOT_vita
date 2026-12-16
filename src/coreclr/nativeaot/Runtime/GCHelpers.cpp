@@ -46,6 +46,8 @@ bool RhInitializeFinalization();
 bool RhWaitForFinalizerThreadStart();
 #endif
 
+bool InitializeGCHeap();
+
 // Perform any runtime-startup initialization needed by the GC, HandleTable or environmental code in gcenv.ee.
 // Returns true on success or false if a subsystem failed to initialize.
 bool InitializeGC()
@@ -54,6 +56,13 @@ bool InitializeGC()
     if (!RhInitializeFinalization())
         return false;
 
+    return InitializeGCHeap();
+}
+
+// Keep heap and handle initialization independently testable on native hosts
+// without a managed finalizer dispatcher.
+bool InitializeGCHeap()
+{
     // Initialize the special MethodTable used to mark free list entries in the GC heap.
     g_FreeObjectEEType.InitializeAsGcFreeType();
     g_pFreeObjectEEType = &g_FreeObjectEEType;
