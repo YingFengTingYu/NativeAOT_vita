@@ -132,16 +132,21 @@ void minipal_mutex_leave(minipal_mutex* m)
         abort();
 }
 
-SceUID g_vitaFinalizerId = -1;
+static __thread void* attached;
 
 void PalAttachThread(void* thread)
 {
-    static void* owners[2];
-    SceUID id = sceKernelGetThreadId();
-    void* expected = nullptr;
-    auto& slot = owners[id == g_vitaFinalizerId ? 1 : 0];
-    if (id < 0 || !thread || !__atomic_compare_exchange_n(&slot, &expected, thread, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST))
+    if (!thread || attached)
         abort();
+    attached = thread;
+}
+
+void ShutdownVitaThread()
+{
+    if (!attached)
+        abort();
+    RuntimeThreadShutdown(attached);
+    attached = nullptr;
 }
 
 bool PalGetMaximumStackBounds(void** low, void** high)
