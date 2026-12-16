@@ -39,6 +39,7 @@ try {
         & "$sdk/eng/vita3k.ps1" -Archive $EmulatorArchive -Sha256 $EmulatorSha256
         dotnet run -c Release -p:VitaVerify=52ce8745
         dotnet run --project "$sdk/samples/Devices" -c Release -p:VitaVerify=exit
+        dotnet run --project "$sdk/samples/HeapLimit" -c Release -p:VitaVerify=exit
     }
     Write-Host "PASS clean SDK installation, two-file template and publish -> $package"
 } finally { Pop-Location }
