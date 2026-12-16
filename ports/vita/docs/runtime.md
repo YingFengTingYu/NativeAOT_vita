@@ -32,3 +32,16 @@ ARMEmitter 生成的辅助代码也需要 Vita 的绝对地址 MOVW/MOVT。重�
 Runtime/Full/CMakeLists.txt 的 ServerGC 库同时包含两个单元。以上为链接裁剪前的目标文件，无法据此推算峰值内存或暂停时间。ARM32 未启用 USE_REGIONS。先验证单堆、阻塞式 GC，减少多堆的常驻资源和后台线程同步。仍需实现系统内存、线程、托管根扫描等接口，见 artifacts/runtime/wks-imports.txt。
 
 默认 ./eng/native-runtime.ps1 使用 VITA_BLOCKING_GC，在编译期关闭 BACKGROUND_GC 和软件写监视。实测 text 101932、data 461、bss 4236 字节，未引用 GCToEEInterface::CreateThread。可用 ./eng/native-runtime.ps1 -Background -CompareServer 重现上表。关闭后台 GC 不等于支持线程挂起，也无法避免整堆回收时的停顿。非移动保守回收器会有误保留和碎片问题，当前优先复用上游对对象布局、分代、压缩及句柄的支持。
+
+## 公共运行时与未解析符号
+
+```powershell
+./eng/full-corelib.ps1
+./eng/native-runtime.ps1
+./eng/common-runtime.ps1
+./eng/runtime-link.ps1
+```
+
+2026-12-16 编译了 45 个公共 C++ 文件和 xoshiro128pp.c。版本来自 eng/Versions.props，当前为 11.0.2。Vita 的 NATIVE_CONTEXT 为 ARM32 整数寄存器提供可写槽位，用于栈遍历器。尚未捕获内核上下文，尚未实现异步挂起和崩溃转储。startup.cpp 有上游 __security_cookie extern 初始化警告。common.o 经 Assert-VitaObject 检查，text 55561 字节。
+
+首次 ld -r 合并 Heap.o、common.o、阻塞式 wks.o 和 9 个汇编对象后保留 200 个未解析符号，其中 63 个是 SystemNative_*。该数字包含运行时自身引入的依赖和标准库，不能和单独 Heap.o 的 171 个导入相减。查看 artifacts/runtime/linked-imports.txt。ld -r 仅用于诊断，不能运行。

@@ -7,5 +7,7 @@
 
 extern bool PalCreateDumpInitialize();
 extern void PalCreateCrashDumpIfEnabled();
+#ifndef TARGET_VITA // VitaSDK newlib has no siginfo_t
 extern void PalCreateCrashDumpIfEnabled(int signal, siginfo_t* siginfo = nullptr, void* context = nullptr, void* exceptionRecord = nullptr);
+#endif
 extern void PalCreateCrashDumpIfEnabled(void* pExceptionRecord);
