@@ -10,7 +10,10 @@ $libs = (Import-Csv "$root/bindings/api.tsv" -Delimiter "`t").library |
     Sort-Object -Unique | ForEach-Object { "-l${_}_stub" }
 $startup = "$root/src/native/startup.c"
 $extra = @()
-if ($env:VITA_GC -eq 'true') {
+if ($env:VITA_RUNTIME -eq 'Full') {
+    $startup = "$root/artifacts/sdk/full/vita-full.a"
+    $extra = @('-Wl,--wrap=__emutls_get_address','-lstdc++','-lm')
+} elseif ($env:VITA_GC -eq 'true') {
     $startup = "$root/artifacts/sdk/vita-gc.a"
     if (!(Test-Path $startup)) { & "$PSScriptRoot/gc-runtime.ps1" }
     $extra = @('-lstdc++','-lm')

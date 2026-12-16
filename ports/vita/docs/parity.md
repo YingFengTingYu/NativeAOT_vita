@@ -5,8 +5,8 @@
 | 范围 | 可复验的完成条件 | 当前证据与缺口 |
 |---|---|---|
 | 编译器 | ARMv7-A Thumb-2、VFPv3、NEON、硬浮点，无硬件整数除法或不兼容重定位 | ILC、ARM 对象和 Hello 的软件除法测试已通过 |
-| 运行时 | 源码 CoreLib、静态初始化、泛型、对象图、回收、受限堆、线程与异常行为有测试 | 精简库已运行 Heap。完整库要跑通 tests/full/Heap.cs |
-| 应用 | 仓库外 dotnet new vita 后只有项目文件与 Program.cs，dotnet publish 自动提供入口和 VPK，支持资源与图标 | Hello 模板和打包已通过，仍需完整运行时与自定义资源 |
+| 运行时 | 源码 CoreLib、静态初始化、泛型、对象图、回收、受限堆、线程与异常行为有测试 | 完整库已在 ARM 模型执行 tests/full/Heap.cs 和 Hello。受限堆、异常和终结器执行尚待测试 |
+| 应用 | 仓库外 dotnet new vita 后只有项目文件与 Program.cs，dotnet publish 自动提供入口和 VPK，支持资源与图标 | 默认以源码 CoreLib 发布 Hello，仍需验证自定义资源 |
 | 绑定 | 锁定 VitaSDK 版本，枚举用户态公开头，逐项区分可链接函数、内联桥、变量、类型、宏及缺失入口，核对 ARM32 ABI | 现有 21 个直接导入与 5 个布局，需扩大并公布分母 |
 | 分发 | 提供不依赖源码工作区的本地 workload 归档、校验和、独立安装与干净目录复验 | 当前使用源码树内的私有 CLI |
 | 部署 | dotnet run 在隔离 Vita3K 配置中安装并启动，以客体可观察结果验证 Hello、堆测试和受限堆 | 现有 CPU 测试只模拟内核导入。实机与模拟器结果分开记录 |

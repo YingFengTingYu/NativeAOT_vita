@@ -16,15 +16,7 @@ if (!$SkipBuild) {
 }
 $csc = Join-Path (Split-Path (Get-Command dotnet).Source) 'sdk/11.0.101/Roslyn/bincore/csc.dll'
 dotnet $csc /nologo /noconfig /nostdlib /optimize+ /target:exe "/r:$library" "/out:$build/Heap.dll" "$port/tests/full/Heap.cs"
-& "$repo/artifacts/bin/coreclr/windows.x64.Release/ilc/ilc.exe" "$build/Heap.dll" "-r:$library" `
-    --targetos vita --targetarch arm --Os --reflectiondata none --directpinvoke System.Native `
-    --directpinvoke __Internal --noinlinetls --generateunmanagedentrypoints:System.Private.CoreLib,HIDDEN `
-    --initassembly:System.Private.CoreLib --runtimeopt:gcConservative=1 --runtimeopt:gcConcurrent=0 `
-    --runtimeopt:GCSegmentSize=400000 --feature:System.Diagnostics.Tracing.EventSource.IsSupported=false `
-    --feature:System.Diagnostics.Debugger.IsSupported=false --feature:System.Diagnostics.StackTrace.IsSupported=false `
-    --feature:System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported=false `
-    --feature:System.Resources.UseSystemResourceKeys=true --feature:System.Globalization.Invariant=true `
-    --feature:System.Threading.Thread.IsThreadStartSupported=false "-o:$build/Heap.o"
+& "$PSScriptRoot/full-ilc.ps1" "$build/Heap.dll" "$build/Heap.o" -Sdk "$build/bin/aotsdk"
 arm-vita-eabi-nm -u "$build/Heap.o" | Set-Content "$build/managed-imports.txt"
 $symbols = arm-vita-eabi-nm --defined-only "$build/Heap.o"
 foreach ($name in 'InitializeModules','RhNewArray','RhThrowEx','ProcessFinalizers','RhpResolveInterfaceMethod') {

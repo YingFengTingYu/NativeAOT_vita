@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net11.0-vita</TargetFramework>
     <OutputType>Exe</OutputType>
+    <VitaRuntime>Bootstrap</VitaRuntime>
     <VitaEnableGC>true</VitaEnableGC>
     <VitaTitleId>NAOT00002</VitaTitleId>
     <VitaTitle>NativeAOT Heap</VitaTitle>

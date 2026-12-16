@@ -185,7 +185,7 @@ def trace(cpu, pc, size, name):
     if name == 'RhCollect':
         calls['generation', cpu.reg_read(UC_ARM_REG_R0)] += 1
 for name, addr in arm.symbols.items():
-    if name in ('RhInitialize', 'InitializeModules', 'Heap_Heap__Main', 'GC_Initialize', 'ProcessFinalizers', 'RhpNewFast', 'RhpAssignRef', 'RhpNewArrayFast', 'RhCollect', '__managed__Main', 'RhpGcAlloc') or 'EnumGcRefsInRegionConservatively' in name:
+    if name in ('RhInitialize', 'InitializeModules', 'Heap_Heap__Main', 'Hello_Program__Main', 'GC_Initialize', 'ProcessFinalizers', 'RhpNewFast', 'RhpAssignRef', 'RhpNewArrayFast', 'RhCollect', '__managed__Main', 'RhpGcAlloc') or 'EnumGcRefsInRegionConservatively' in name:
         arm.cpu.hook_add(UC_HOOK_CODE, trace, name, addr & ~1, addr & ~1)
 for name in arm.symbols:
     if '$' in name:
@@ -201,9 +201,20 @@ try:
     assert not any(mutexes.values())
     if full:
         assert threads.started and threads.switches >= 2
-        assert calls['RhInitialize'] == calls['InitializeModules'] == calls['Heap_Heap__Main'] == 1
-        assert calls['RhCollect'] >= 1 and calls['RhpNewArrayFast'] >= 128
-        print('PASS full CoreLib List<byte[]> and GC.Collect()', calls['RhpNewArrayFast'], 'array helper calls')
+        assert calls['RhInitialize'] == calls['InitializeModules'] == calls['__managed__Main'] == 1
+        if '--hello' in sys.argv:
+            assert calls['Hello_Program__Main'] == 1
+            assert calls['sceDisplaySetFrameBuf'] == calls['sceDisplayWaitVblankStart'] == calls['sceCtrlPeekBufferPositive'] == 1
+            for y in range(7):
+                for x in range(5):
+                    offset = ((64 + y * 4) * 960 + 48 + x * 4) * 4
+                    color = 0xffbfe764 if x in (0, 4) or y == 3 else 0xff2c1a0e
+                    assert cpu.mem_read(framebuffer + offset, 16) == pack('<I', color) * 4
+            print('PASS full CoreLib Hello, display, START')
+        else:
+            assert calls['Heap_Heap__Main'] == 1
+            assert calls['RhCollect'] >= 1 and calls['RhpNewArrayFast'] >= 128
+            print('PASS full CoreLib List<byte[]> and GC.Collect()', calls['RhpNewArrayFast'], 'array helper calls')
     elif package:
         assert calls['__managed__Main'] == 1 and calls['RhpNewArrayFast'] == 2048
         assert calls['RhpNewFast'] == 16 and calls['RhpAssignRef'] == 2079

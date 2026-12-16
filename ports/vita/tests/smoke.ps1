@@ -21,11 +21,11 @@ Push-Location -LiteralPath $project
 try {
     dotnet publish
     $work = 'obj/Release/net11.0-vita/vita'
-    python "$PSScriptRoot/hello.py" $work 'bin/Release/net11.0-vita/publish/Hello.vpk'
-    dotnet publish -c Release -o "$testDir/Custom output"
+    python "$PSScriptRoot/collector.py" "$work/Hello.elf" 'bin/Release/net11.0-vita/publish/Hello.vpk' --full --hello --rebase
+    dotnet publish -c Release -p:VitaRuntime=Bootstrap -o "$testDir/Custom output"
     python "$PSScriptRoot/hello.py" $work "$testDir/Custom output/Hello.vpk"
     $PSNativeCommandUseErrorActionPreference = $false
-    $bad = dotnet publish -p:VitaTitleId=bad -o "$testDir/invalid" 2>&1
+    $bad = dotnet publish -p:VitaRuntime=Bootstrap -p:VitaTitleId=bad -o "$testDir/invalid" 2>&1
     if (!$LASTEXITCODE -or !($bad -match 'TitleId') -or (Test-Path "$testDir/invalid/Hello.vpk")) {
         throw "Invalid title ID did not fail as expected: $bad"
     }
