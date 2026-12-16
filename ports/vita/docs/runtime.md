@@ -108,3 +108,7 @@ VitaEnableGC 当前是实验选项。仅测试单线程、局部变量持有的�
 ## 最新完整库阻塞
 
 2026-12-16 在 4a0771294b6 上重新执行 ./eng/full-corelib.ps1 -SkipBuild 和 ./eng/runtime-link.ps1。完整 System.Private.CoreLib 的 Heap.o 为 4445569 字节，指令和对象检查通过。加入 SignalSafeThreadMap 和线程注册后，ld -r 保留 164 个未解析符号，其中 63 个为 SystemNative_*。这是链接标准库和裁剪前的原始数量。完整库路径仍需接入 Runtime.Base 的 RhNewArray、RhNewObject、RhThrowEx 等导出、终结器启动及平台异常处理，逐项替换实际依赖的 Unix 系统调用。不得将精简宿主的异常终止入口当作完整库的实现。tests/full/Heap.cs 的 List<byte[]> 运行结果仍未验证。
+
+## 恢复 CoreLib 导出和初始化
+
+2026-12-16 对照上游 Microsoft.NETCore.Native.targets，补入 --generateunmanagedentrypoints:System.Private.CoreLib,HIDDEN、--initassembly:System.Private.CoreLib 和 --noinlinetls。禁用当前平台没有提供的 EventSource 和调试功能，按体积优化。运行 ./eng/full-corelib.ps1 -SkipBuild 和 ./eng/runtime-link.ps1，检查 InitializeModules、RhNewArray、RhThrowEx、ProcessFinalizers、RhpResolveInterfaceMethod 均由 Heap.o 定义。部分链接剩 99 个符号。另用上游 Bootstrap/main.cpp 作真正的 ELF 入口并开启 --gc-sections 后还需 39 个入口，其中 26 个 SystemNative_*。仍未运行完整类库。
