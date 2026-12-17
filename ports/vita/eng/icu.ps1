@@ -49,6 +49,18 @@ $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Componen
 $cmake = "$vs/Common7/IDE/CommonExtensions/Microsoft/CMake"
 $env:PATH = "$cmake/CMake/bin;$cmake/Ninja;$env:PATH"
 $source = "$build/icu-src/icu/source"
+# Patch just the two condition waits in the pinned, freshly extracted ICU.
+# Leave pthreads in other native libraries and invariant applications alone.
+Copy-Item "$PSScriptRoot/icu/vita_wait.h" "$source/common/" -Force
+foreach ($unit in @{ File='umutex'; Condition='initCondition' },
+                  @{ File='unifiedcache'; Condition='gInProgressValueAddedCond' }) {
+    $path = "$source/common/$($unit.File).cpp"
+    $code = [IO.File]::ReadAllText($path)
+    $wait = "$($unit.Condition)->wait(lock);"
+    if ([regex]::Matches($code, [regex]::Escape($wait)).Count -ne 1) { throw "Unexpected ICU wait in $path" }
+    $code = $code.Replace($wait, "vita_icu_wait(*$($unit.Condition), lock);")
+    [IO.File]::WriteAllText($path, '#include "vita_wait.h"' + [char]10 + $code)
+}
 $nativeBuild = "$build/icu-build"
 cmake -S "$PSScriptRoot/icu" -B $nativeBuild -G Ninja -DCMAKE_BUILD_TYPE=Release `
     "-DCMAKE_TOOLCHAIN_FILE=$env:VITASDK/share/vita.toolchain.cmake" "-DICU_SOURCE=$source" `

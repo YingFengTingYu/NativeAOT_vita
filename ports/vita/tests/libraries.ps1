@@ -23,7 +23,7 @@ $evidence = [ordered]@{
     Files = @('Vita standard output','Vita standard error','Vita files OK')
     Sockets = @('TCP loopback OK','UDP loopback OK','ConnectAsync OK','AcceptAsync OK','Async socket rearm OK')
     Http = @('HTTP loopback OK')
-    Crypto = @('SHA256 OK','ECDSA OK','Certificate OK')
+    Crypto = @('SHA256 OK','ECDSA OK','Explicit curve ABI OK','Certificate OK')
     Https = @('HTTPS loopback OK','Untrusted CA rejected .*(PartialChain|UntrustedRoot)')
     Compression = @('Codec 0 round trip','Codec 1 round trip','Codec 2 round trip','Codec 3 round trip','ZipArchive OK')
 }
@@ -34,6 +34,8 @@ foreach ($project in $evidence.Keys) {
     $start = ($lines | Select-String 'VITA_VERIFY [0-9a-f]{32} managed-entry' | Select-Object -Last 1).LineNumber
     if (!$start) { throw "No guest entry in $log" }
     $guest = $lines | Select-Object -Skip $start
+    $fault = $guest | Select-String 'handle_access_violation|SCE_KERNEL_ERROR_UNKNOWN_EVF_ID' | Select-Object -First 1
+    if ($fault) { throw "$project guest fault: $($fault.Line)" }
     foreach ($pattern in $evidence[$project]) {
         $hit = $guest | Select-String -Pattern $pattern | Select-Object -First 1
         if (!$hit) { throw "$project did not report $pattern" }

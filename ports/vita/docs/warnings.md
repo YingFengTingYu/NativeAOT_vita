@@ -15,3 +15,11 @@ Flipside 原有链接日志共 69 条枚举警告，分别来自 vita-full (19)�
 模拟器命令为 `dotnet run --project samples/Exceptions -c Release -p:VitaVerify=exit`。Exceptions、FullHeap、Finalizers 退出 0。按同样方法运行 Crypto（含显式椭圆曲线导出和导入）、Compression、Sockets、Https，另测 `./tests/sdk-abi.ps1`、`./tests/threading.ps1`、`./tests/references.ps1 -Emulator`。上述检查通过，包括受信与不受信 HTTPS 测试、本地 NuGet、多项目与 XML。测试包既有 NU5131 仍在。最终 Flipside 回放和交互包均无枚举宽度警告及 TypeDescriptor IL2026。
 
 另有独立问题。samples/Cultures 运行 4 个并发任务时即使托管端退出 0，也曾在 Vita3K 记录访问地址 0x8、UNKNOWN_EVF_ID。保留同一个 Cultures.o 并改回修改前的运行时及 ICU 归档重新链接，仍能复现。此项不能仅凭退出码判断通过。
+
+## 并发 ICU 的等待与 VitaSDK 取消事件
+
+在 ports/vita 执行 `./tests/icu-wait.ps1 -Unguarded` 和 `./tests/icu-wait.ps1`。单独启动模拟器测试环境 `& $exe --frontend sdl -z -l 1 artifacts/icu-wait/0/Cond.vpk`，再用 1/Cond.vpk 复测。0 包仅供模拟器复现。两个程序都只含一个 sceKernelCreateThread 工作者和一个 std::condition_variable，无 .NET 和 ICU。0 包输出 native-exit guarded=0 result=0 status=0，之前出现 handle_access_violation Address=0x8 和 0x800280E1。1 包输出 guarded=1 result=0 status=0，无上述错误。
+
+检查所用工具链 libpthread.a 的 pte_cancellable_wait 和 vita_osal.o 的 pte_osSemaphoreCancellablePend。可取消等待从线程数据取指针，再读偏移 8 的取消事件，传给 sceKernelPollEventFlag。直接由内核创建的线程不具备由 pthread 创建时配置的取消事件。仅在 ICU 73.2 初始化和统一缓存的两个 wait 调用期间，用 pthread_setcancelstate 禁止 POSIX 取消，保留条件变量的解锁、等待和重新加锁，离开作用域恢复原设置。没有替换其他线程库函数。Flipside 使用 invariant 模式，未链接 ICU。
+
+重新执行 `./eng/icu.ps1`、`./tests/enum-abi.ps1`，然后分别运行 `dotnet run --project samples/Cultures -c Release -p:VitaVerify=exit` 和 `dotnet run --project tests/Globalization -c Release -p:VitaVerify=exit`，两者通过。再启动同一 Cultures 验证包五次，四任务并发、日期和文本测试、退出 0 均通过，未见地址或事件错误。tests/libraries.ps1 会拒绝托管入口后的上述错误，旧日志被拒绝、新日志通过。
