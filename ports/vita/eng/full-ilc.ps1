@@ -54,6 +54,7 @@ $inputs.Values | ForEach-Object { '"-r:' + $_ + '"' } | Set-Content -LiteralPath
     --directpinvoke __Internal --noinlinetls --generateunmanagedentrypoints:System.Private.CoreLib,HIDDEN `
     --initassembly:System.Private.CoreLib --initassembly:System.Private.TypeLoader `
     --initassembly:System.Private.Reflection.Execution --initassembly:System.Private.StackTraceMetadata --runtimeopt:gcConservative=1 --runtimeopt:gcConcurrent=0 `
+    --feature:System.ComponentModel.TypeDescriptor.IsComObjectDescriptorSupported=false `
     --feature:System.Diagnostics.Tracing.EventSource.IsSupported=false `
     --feature:System.Diagnostics.Debugger.IsSupported=false --feature:System.Diagnostics.StackTrace.IsSupported=true --stacktracedata:frames `
     --feature:System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported=false `
