@@ -62,6 +62,19 @@ try {
                     (Select-String -LiteralPath $log -SimpleMatch -Quiet -Pattern ($marker + 'managed-entry'))
             }
             if ($entered -and $messages -contains $expected) {
+                # Managed return precedes newlib teardown. A still-running worker
+                # can fault in that window even if the game reports exit code 0.
+                $session = Get-Content -LiteralPath $log -Raw
+                $entry = $session.IndexOf($marker + 'managed-entry', [StringComparison]::Ordinal)
+                if ($entry -lt 0) { throw "Lost Vita verification session. Inspect $log" }
+                $session = $session.Substring($entry)
+                if ($session -match '\|C\||ArmDynarmicCallback::invalid_access') {
+                    throw "Vita3K reported a critical error during verification. Inspect $log"
+                }
+                if ($check -eq 'exit' -and $session -notmatch 'The app exited with code 0\b') {
+                    if ($app.HasExited -or $session -match 'The app exited with code ') { break }
+                    continue
+                }
                 $installed = "$portable/fs/ux0/app/$env:VITA_TITLE_ID/eboot.bin"
                 if ((Get-FileHash -LiteralPath $installed).Hash -ne (Get-FileHash -LiteralPath "$env:VITA_OUTPUT/eboot.bin").Hash) {
                     throw "Installed eboot.bin differs from $pkg"

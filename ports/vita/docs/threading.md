@@ -55,3 +55,9 @@ Vita 用户态没有任意暂停线程并改写寄存器的公共接口。保留
 ./tests/vita3k.ps1 和带模拟器的 ./tests/bundle.ps1 均包含上述三个样例。源码回归还通过了 ./tests/full.ps1 -ReuseRuntime、./tests/memory.ps1、./tests/collector.ps1 -ReuseRuntime、./tests/smoke.ps1、./tests/heap.ps1 和 ./tests/sdk-imports.ps1。
 
 作用范围是默认完整 CoreLib、单堆阻塞式回收以及主线程和运行时创建的线程。默认工作线程栈 512 KiB，最小 64 KiB，按 4 KiB 对齐，终结器栈 256 KiB。未接入外部原生线程的 TLS 生命周期，不能从这类线程回调托管代码。内核线程名在创建时确定，运行中重命名不受支持。未实现硬件异常转发和任意位置抢占挂起。模拟器无法给出可靠的物理核利用率或真实硬件时序。尚未实机验证。
+
+## 后台分配与进程退出
+
+从 ports/vita 执行 `dotnet run --project tests/BackgroundExit -c Release "-p:VitaPortRoot=$pwd" -p:VitaVerify=exit "-p:Vita3KPath=$exe"`。程序创建一个持续分配的后台线程，确认已经分配 1024 次后从 Main 返回，不接入游戏、GXM 或音频。
+
+系统包 11.0.1-dev.1 在 Flipside 双人赛正常返回 5 ms 后报 invalid_access，ELF 地址 0x8100d06a 对应 GcAllocInternal 取得仿真 TLS 后的写操作。最小程序在 managed-exit 0 后 2 ms 复现，PC 0x81004984 对应 ThreadStore::SuspendAllThreads。两次 Vita3K 最后均打印退出码 0。原验证器只检查托管退出标记，会误判。现按本次随机标记限定日志范围，检查严重错误，退出测试等到模拟器报告进程退出。下一步修复 newlib 释放顺序。

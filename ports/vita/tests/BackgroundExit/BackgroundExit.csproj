@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-vita</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <VitaTitleId>NAOT00038</VitaTitleId>
+    <VitaTitle>NativeAOT Background Exit</VitaTitle>
+  </PropertyGroup>
+</Project>
