@@ -24,7 +24,7 @@ $obj = "$build/icu-obj"
 # symbols in VitaSDK's ICU libraries. Generate config.h for ICU 73.
 '#define HAVE_UDAT_STANDALONE_SHORTER_WEEKDAYS 1','#define HAVE_UCOL_CLONE 1' |
     Set-Content -LiteralPath "$obj/config.h" -Encoding ascii
-$flags = @('-O2','-std=gnu17','-fno-short-enums','-ffunction-sections','-fdata-sections','-DNDEBUG',
+$flags = @('-O2','-std=gnu17','-fshort-enums','-ffunction-sections','-fdata-sections','-DNDEBUG',
     '-DLOCAL_BUILD','-DSTATIC_ICU','-DU_STATIC_IMPLEMENTATION','-DTARGET_UNIX','-DTARGET_VITA',
     "-I$obj","-I$icu/include","-I$src","-I$native/libs/Common","-I$native","-I$repo/src/coreclr/pal/inc/rt")
 $objects = foreach ($unit in 'idna','common','calendarData','casing','collation','locale','localeNumberData',

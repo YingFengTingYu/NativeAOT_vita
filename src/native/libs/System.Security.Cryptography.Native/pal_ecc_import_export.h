@@ -5,7 +5,7 @@
 #include "pal_compiler.h"
 #include "opensslshim.h"
 
-typedef enum
+typedef PAL_MANAGED_ENUM32
 {
     Unspecified = 0,
     PrimeShortWeierstrass = 1,
@@ -13,6 +13,7 @@ typedef enum
     PrimeMontgomery = 3,
     Characteristic2 = 4
 } ECCurveType;
+c_static_assert_msg(sizeof(ECCurveType) == sizeof(int32_t), "ECCurveType output is a managed Int32");
 
 
 /*

@@ -25,4 +25,4 @@ if ($product -notmatch '^11\.\d+\.\d+$') { throw "Cannot identify runtime versio
 arm-vita-eabi-g++ @cpu @defines @includes -x c++ -E -P "$runtime/../Runtime.Base/src/AsmOffsets.cspp" -o "$offsets/AsmOffsets.cs"
 arm-vita-eabi-g++ @cpu @defines @includes -E -P "$runtime/unix/AsmOffsets.cpp" -o "$offsets/AsmOffsets.inc"
 $cxx = @('-O2','-include','alloca.h','-std=c++17','-fno-exceptions','-fno-rtti','-ffunction-sections','-fdata-sections',
-    '-fno-short-enums','-fno-strict-aliasing','-Wno-invalid-offsetof','-Wno-attributes','-fmax-errors=8',"-I$clr")
+    '-fshort-enums','-fno-strict-aliasing','-Wno-invalid-offsetof','-Wno-attributes','-fmax-errors=8',"-I$clr")

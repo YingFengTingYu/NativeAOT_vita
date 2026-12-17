@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.18)
 project(VitaIcu LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-add_compile_options(-Os -ffunction-sections -fdata-sections -fno-short-enums)
+add_compile_options(-Os -ffunction-sections -fdata-sections -fshort-enums)
 add_compile_definitions(U_STATIC_IMPLEMENTATION UCONFIG_NO_FILE_IO=1 U_HAVE_NL_LANGINFO_CODESET=0 U_CHARSET_IS_UTF8=1)
 include_directories("${ICU_SOURCE}/common" "${ICU_SOURCE}/i18n")
 # Vita has no dlopen. These are the ICU translation units that use it.

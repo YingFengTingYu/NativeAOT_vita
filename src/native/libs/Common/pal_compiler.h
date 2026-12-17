@@ -5,6 +5,14 @@
 
 #include <minipal/types.h>
 
+// A managed enum with a 32-bit underlying type must keep that width even
+// when the platform ABI uses short enums (including for output pointers).
+#ifdef TARGET_VITA
+#define PAL_MANAGED_ENUM32 enum __attribute__((mode(SI)))
+#else
+#define PAL_MANAGED_ENUM32 enum
+#endif
+
 #ifndef __cplusplus
 #include <stdbool.h>
 #endif

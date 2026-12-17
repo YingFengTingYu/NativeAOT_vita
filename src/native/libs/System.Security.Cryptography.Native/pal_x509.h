@@ -10,7 +10,7 @@ extern int g_x509_ocsp_index;
 /*
 These values should be kept in sync with System.Security.Cryptography.X509Certificates.X509RevocationFlag.
 */
-typedef enum {
+typedef PAL_MANAGED_ENUM32 {
     EndCertificateOnly = 0,
     EntireChain = 1,
     ExcludeRoot = 2,

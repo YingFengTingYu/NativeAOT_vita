@@ -73,7 +73,10 @@ typedef size_t GSCookie;
 
 extern "C" volatile READONLY_ATTR const GSCookie __security_cookie = 0;
 #else
-extern "C" volatile GSCookie __security_cookie = 0;
+extern "C"
+{
+    volatile GSCookie __security_cookie = 0;
+}
 #endif // FEATURE_READONLY_GS_COOKIE
 
 #endif // TARGET_UNIX

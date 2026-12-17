@@ -47,7 +47,7 @@ typedef uint16_t CalendarId;
 /*
 * These values should be kept in sync with System.Globalization.CalendarDataType
 */
-typedef enum
+typedef PAL_MANAGED_ENUM32
 {
     CalendarData_Uninitialized = 0,
     CalendarData_NativeName = 1,

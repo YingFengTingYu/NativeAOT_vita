@@ -12,7 +12,7 @@ extern int g_ssl_sess_cert_index;
 /*
 These values should be kept in sync with System.Security.Authentication.SslProtocols.
 */
-typedef enum
+typedef PAL_MANAGED_ENUM32
 {
     PAL_SSL_NONE = 0,
     PAL_SSL_SSL2 = 12,
@@ -26,7 +26,7 @@ typedef enum
 /*
 These values should be kept in sync with System.Net.Security.EncryptionPolicy.
 */
-typedef enum
+typedef PAL_MANAGED_ENUM32
 {
     RequireEncryption = 0,
     AllowNoEncryption,

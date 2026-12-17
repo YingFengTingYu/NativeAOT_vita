@@ -10,6 +10,14 @@ try
     byte[] sig = key.SignData("vita"u8.ToArray(), HashAlgorithmName.SHA256);
     if (!key.VerifyData("vita"u8.ToArray(), sig, HashAlgorithmName.SHA256)) return 2;
     Console.WriteLine("ECDSA OK");
+    // Exporting explicit parameters writes the curve type through an Int32
+    // output pointer at the managed/native boundary.
+    var parameters = key.ExportExplicitParameters(false);
+    if (parameters.Curve.CurveType != ECCurve.ECCurveType.PrimeShortWeierstrass ||
+        parameters.Curve.Prime?.Length != 32 || parameters.Q.X?.Length != 32) return 4;
+    using var imported = ECDsa.Create(parameters);
+    if (!imported.VerifyData("vita"u8.ToArray(), sig, HashAlgorithmName.SHA256)) return 5;
+    Console.WriteLine("Explicit curve ABI OK");
     var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256);
     var names = new SubjectAlternativeNameBuilder();
     names.AddIpAddress(System.Net.IPAddress.Loopback);

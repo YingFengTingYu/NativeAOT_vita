@@ -10,7 +10,7 @@
 /*
  * These values should be kept in sync with System.Text.NormalizationForm
  */
-typedef enum
+typedef PAL_MANAGED_ENUM32
 {
     FormC = 0x1,
     FormD = 0x2,

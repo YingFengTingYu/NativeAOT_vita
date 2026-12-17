@@ -9,7 +9,7 @@
 
 // Enum that corresponds to managed enum CultureData.LocaleStringData.
 // The numeric values of the enum members match their Win32 counterparts.
-typedef enum
+typedef PAL_MANAGED_ENUM32
 {
     LocaleString_LocalizedDisplayName = 0x02,
     LocaleString_EnglishDisplayName = 0x00000072,

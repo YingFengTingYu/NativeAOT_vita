@@ -78,7 +78,9 @@ class EHEnumState
     int32_t dummyInts[2];
 };
 
-enum EHClauseKind
+// ExceptionHandling.RhEHClause reads this field as a managed Int32.
+// ARM EABI builds can otherwise store only one byte and leave stale padding.
+enum EHClauseKind : int32_t
 {
     EH_CLAUSE_TYPED = 0,
     EH_CLAUSE_FAULT = 1,

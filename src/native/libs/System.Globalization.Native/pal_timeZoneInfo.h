@@ -11,7 +11,7 @@
 /*
 These values should be kept in sync with the managed Interop.GlobalizationInterop.TimeZoneDisplayNameType enum.
 */
-typedef enum
+typedef PAL_MANAGED_ENUM32
 {
     TimeZoneDisplayName_Generic = 0,
     TimeZoneDisplayName_Standard = 1,

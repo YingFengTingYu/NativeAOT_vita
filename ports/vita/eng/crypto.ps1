@@ -19,7 +19,7 @@ if (!(Test-Path "$build/$package") -or (Get-FileHash "$build/$package").Hash -ne
 }
 tar.exe -xf "$build/$package" -C "$build/ssl"
 $ssl = "$build/ssl/arm-vita-eabi"
-$flags = @('-O2','-std=gnu17','-fno-short-enums','-ffunction-sections','-fdata-sections','-DNDEBUG',
+$flags = @('-O2','-std=gnu17','-fshort-enums','-ffunction-sections','-fdata-sections','-DNDEBUG',
     '-DTARGET_UNIX','-DTARGET_VITA','-DOPENSSL_API_COMPAT=0x10100000L',"-I$ssl/include","-I$native/libs/System.Native/vita",
     "-I$src","-I$native/libs/Common","-I$native","-I$repo/src/coreclr/pal/inc/rt")
 $cmake = Get-Content "$src/CMakeLists.txt" -Raw

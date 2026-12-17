@@ -9,7 +9,7 @@
 
 // Enum that corresponds to managed enum CultureData.LocaleNumberData.
 // The numeric values of the enum members match their Win32 counterparts.
-typedef enum
+typedef PAL_MANAGED_ENUM32
 {
     LocaleNumber_LanguageId = 0x01,
     LocaleNumber_MeasurementSystem = 0x0D,

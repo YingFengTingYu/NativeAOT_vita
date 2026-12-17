@@ -15,7 +15,7 @@ $objects = foreach ($unit in $units) {
     arm-vita-eabi-g++ @cpu @defines @includes @cxx -c $source -o $object
     $object
 }
-arm-vita-eabi-gcc @cpu @defines @includes -O2 -fno-short-enums -ffunction-sections -fdata-sections -c `
+arm-vita-eabi-gcc @cpu @defines @includes -O2 -fshort-enums -ffunction-sections -fdata-sections -c `
     "$repo/src/native/minipal/xoshiro128pp.c" -o "$dir/xoshiro128pp.o"
 arm-vita-eabi-g++ @cpu @defines @includes @cxx -c "$clr/runtime/SignalSafeThreadMap.cpp" -o "$dir/SignalSafeThreadMap.o"
 arm-vita-eabi-ld -r @objects "$dir/SignalSafeThreadMap.o" "$dir/xoshiro128pp.o" -o "$build/common.o"

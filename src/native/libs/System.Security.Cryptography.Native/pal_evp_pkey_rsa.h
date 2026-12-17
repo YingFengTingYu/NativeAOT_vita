@@ -9,7 +9,7 @@
 Padding options for RSA.
 Matches RSAEncryptionPaddingMode / RSASignaturePaddingMode.
 */
-typedef enum
+typedef PAL_MANAGED_ENUM32
 {
     RsaPaddingPkcs1,
     RsaPaddingOaepOrPss,
