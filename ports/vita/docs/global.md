@@ -1,7 +1,11 @@
 
 # 在 Windows 安装 Vita workload
 
-从 [GitHub 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.1) 下载 install-vita.ps1 和同名 .sha256。无需登录 GitHub，脚本会自动下载 SDK。离线安装时可先下载 NativeAOT_vita-11.0.1-dev.1-win-x64.zip 到同一目录。请从可信来源获取安装器，脚本内置固定版本和 ZIP 的 SHA-256。
+从 [GitHub 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.2) 下载 install-vita.ps1 和同名 .sha256。无需登录 GitHub，脚本会自动下载 SDK。离线安装时可先下载 NativeAOT_vita-11.0.1-dev.2-win-x64.zip 到同一目录。请从可信来源获取安装器，脚本内置固定版本和 ZIP 的 SHA-256。
+
+11.0.1-dev.2 修复了后台线程在应用退出时访问已释放内存的问题，并加强了 Vita3K 退出检查。由上一版安装器安装的 11.0.1-dev.1 可以直接运行新版安装器升级。升级前关闭正在构建的项目，升级后重新发布应用，已有 VPK 不会自动更新。
+
+升级沿用原有的 `-System` 或 `-DotNetRoot` 和安装目录。安装器会先校验和解包，再暂存旧版、更换文件和登记，移动失败时尝试回滚。不能用新版安装器卸载旧版。如需回退，请先使用新版安装器卸载新版，然后使用旧版安装器安装旧版。源码激活环境和直接解压的本地 ZIP 请分别按各自文档操作。
 
 维护者可在 ports/vita 运行 `./eng/bundle.ps1` 重新打包。重打后哈希会变化，安装器和 ZIP 必须配套使用。
 

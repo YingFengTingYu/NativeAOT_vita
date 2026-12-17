@@ -5,7 +5,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 $root = Split-Path $PSScriptRoot
 $repo = [IO.Path]::GetFullPath("$root/../..")
 $stage = "$root/artifacts/bundles/$([guid]::NewGuid().ToString('N'))"
-$archive = [IO.Path]::GetFullPath("$Output/NativeAOT_vita-11.0.1-dev.1-win-x64.zip", $pwd.Path)
+$archive = [IO.Path]::GetFullPath("$Output/NativeAOT_vita-11.0.1-dev.2-win-x64.zip", $pwd.Path)
 New-Item -ItemType Directory -Force $stage,$Output | Out-Null
 function Copy-VitaBundleFile([string]$Path, [string]$From = "$root/$Path") {
     $file = Join-Path $stage $Path

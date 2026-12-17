@@ -1,13 +1,13 @@
 # Windows x64 本地工作负载
 
-使用 PowerShell 7.3+、tar.exe 和 x64 .NET SDK 11.0.101。SDK ZIP 内含 Vita 的 ILC、CoreLib、180 个纯 IL 框架程序集、包含压缩及 OpenSSL 适配的 ARM32 静态库、生成绑定、VitaSDK 工具归档、工作负载包和样例。模拟器独立安装。安装文件见 [GitHub 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.1)，下载名称以 win-x64.zip 结尾的资产和对应的 .sha256 文件。
+使用 PowerShell 7.3+、tar.exe 和 x64 .NET SDK 11.0.101。SDK ZIP 内含 Vita 的 ILC、CoreLib、180 个纯 IL 框架程序集、包含压缩及 OpenSSL 适配的 ARM32 静态库、生成绑定、VitaSDK 工具归档、工作负载包和样例。模拟器独立安装。安装文件见 [GitHub 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.2)，下载名称以 win-x64.zip 结尾的资产和对应的 .sha256 文件。
 
 ## 从压缩包安装
 
 将本地 ZIP 与同名 .sha256 放在一起，在未激活其他 Vita SDK 的 PowerShell 中执行。使用新目录，并保留整个解压目录。
 
 ```powershell
-$zip = './NativeAOT_vita-11.0.1-dev.1-win-x64.zip'
+$zip = './NativeAOT_vita-11.0.1-dev.2-win-x64.zip'
 if ((Get-FileHash $zip).Hash -ne (Get-Content "$zip.sha256").Split(' ')[0]) { throw 'Checksum mismatch' }
 Expand-Archive $zip ./VitaSDK-dotnet
 Set-Location ./VitaSDK-dotnet

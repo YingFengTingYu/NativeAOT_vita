@@ -10,7 +10,8 @@ $PSNativeCommandUseErrorActionPreference = $true
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
     throw 'Use Windows x64 PowerShell 7.3 or newer.'
 }
-$version = '11.0.1-dev.1'
+$version = '11.0.1-dev.2'
+$previousVersion = '11.0.1-dev.1'
 $sha = '@ARCHIVE_SHA256@'
 $band = '11.0.100'
 if ($System) {
@@ -66,10 +67,26 @@ if ($msi) {
     }
 } elseif (Test-Path -LiteralPath "$root\$($paths.Record)") {
     $value = [IO.File]::ReadAllText("$root\$($paths.Record)")
-    if ($value -ne "$owner $version") { throw 'Unmanaged Vita registration.' }
-    $installed = $version
+    if ($value -ceq "$owner $version") { $installed = $version }
+    elseif ($value -ceq "$owner $previousVersion") { $installed = $previousVersion }
+    else { throw 'Unmanaged Vita registration.' }
 }
-if ($installed -and $installed -ne $version) { throw "Uninstall Vita $installed with its own installer first." }
+# Only upgrade a known, installer-owned layout. Never infer paths from a registry value.
+$upgrade = $installed -ceq $previousVersion -and !$Uninstall
+if ($installed -and $installed -cne $version -and !$upgrade) {
+    throw "Uninstall Vita $installed with its own installer first."
+}
+$oldPaths = @{}
+foreach ($name in $paths.Keys) { $oldPaths[$name] = $paths[$name] }
+if ($upgrade) {
+    foreach ($name in 'Pack','Templates') {
+        $oldPaths[$name] = $paths[$name].Replace($version, $previousVersion)
+        Assert-VitaLocation "$root\$($oldPaths[$name])"
+        if (Test-Path -LiteralPath "$root\$($paths[$name])") {
+            throw "Refusing to overwrite $($paths[$name])"
+        }
+    }
+}
 if (!$installed) {
     if ($Uninstall) { Write-Host 'No owned Vita workload to remove.'; return }
     foreach ($relative in $paths.Values) {
@@ -133,8 +150,8 @@ try {
     try {
         if ($installed) {
             foreach ($name in 'Record','Manifest','Templates','Pack') {
-                if ($paths.Contains($name) -and (Test-Path -LiteralPath "$root\$($paths[$name])")) {
-                    Move-VitaFileOrFolder "$root\$($paths[$name])" "$stage\old\$name"
+                if ($oldPaths.ContainsKey($name) -and (Test-Path -LiteralPath "$root\$($oldPaths[$name])")) {
+                    Move-VitaFileOrFolder "$root\$($oldPaths[$name])" "$stage\old\$name"
                     $saved += $name
                 }
             }
@@ -146,7 +163,16 @@ try {
                 Move-VitaFileOrFolder "$stage\$name" "$root\$($paths[$name])"
                 $added += $name
             }
-            if ($msi -and !$installed) {
+            if ($msi -and $upgrade) {
+                $key = $machine.OpenSubKey($record, $true)
+                if (!$key) { throw 'Vita registration disappeared during upgrade.' }
+                try {
+                    if ($key.GetValue($owner) -cne $previousVersion -or $key.ValueCount -ne 1 -or $key.SubKeyCount) {
+                        throw 'Vita registration changed during upgrade.'
+                    }
+                    $key.SetValue($owner, $version)
+                } finally { $key.Dispose() }
+            } elseif ($msi -and !$installed) {
                 $key = $machine.CreateSubKey($record)
                 try { $key.SetValue($owner, $version) }
                 catch { $machine.DeleteSubKey($record, $false); throw }
@@ -158,7 +184,7 @@ try {
         [array]::Reverse($added)
         foreach ($name in $added) { Move-VitaFileOrFolder "$root\$($paths[$name])" "$stage\$name" }
         [array]::Reverse($saved)
-        foreach ($name in $saved) { Move-VitaFileOrFolder "$stage\old\$name" "$root\$($paths[$name])" }
+        foreach ($name in $saved) { Move-VitaFileOrFolder "$stage\old\$name" "$root\$($oldPaths[$name])" }
         $keep = $false
         throw
     }

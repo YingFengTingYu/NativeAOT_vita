@@ -4,7 +4,9 @@
 
 ## 安装到已有 .NET SDK
 
-从 [11.0.1-dev.1 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.1) 下载 `install-vita.ps1` 和对应校验文件。脚本会自动下载并校验 SDK，无需 GitHub 账号或 GitHub CLI。离线安装时将 `NativeAOT_vita-11.0.1-dev.1-win-x64.zip` 放在脚本旁。验证安装脚本后，在管理员 PowerShell 中执行一次 `./install-vita.ps1 -System`，新终端直接使用 `dotnet new vita -n Hello` 和 `dotnet publish Hello -c Release`。卸载用 `./install-vita.ps1 -System -Uninstall`。详见[全局安装和回归步骤](docs/global.md)。
+从 [11.0.1-dev.2 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.2) 下载 `install-vita.ps1` 和对应校验文件。脚本会自动下载并校验 SDK，无需 GitHub 账号或 GitHub CLI。离线安装时将 `NativeAOT_vita-11.0.1-dev.2-win-x64.zip` 放在脚本旁。验证安装脚本后，在管理员 PowerShell 中执行一次 `./install-vita.ps1 -System`，新终端直接使用 `dotnet new vita -n Hello` 和 `dotnet publish Hello -c Release`。卸载用 `./install-vita.ps1 -System -Uninstall`。详见[全局安装和回归步骤](docs/global.md)。
+
+11.0.1-dev.2 修复了后台线程在应用退出时访问已释放内存的问题，并加强了 Vita3K 退出检查。由上一版安装器安装的 11.0.1-dev.1 可以直接运行新版安装器升级。升级前关闭正在构建的项目，升级后重新发布应用，已有 VPK 不会自动更新。
 
 ## 从本地 ZIP 开始
 
