@@ -18,7 +18,7 @@ if ($env:VITA_RUNTIME -eq 'Full') {
         "$root/artifacts/sdk/full/sdk.o", "$root/artifacts/sdk/full/sdk-imports.a",
         "$root/artifacts/sdk/full/libcompression.a", "$root/artifacts/sdk/full/libz.a",
         '-Wl,--start-group', "$root/artifacts/sdk/full/libdotnetcrypto.a", "$root/artifacts/sdk/full/libssl.a",
-        "$root/artifacts/sdk/full/libcrypto.a", '-lpthread','-Wl,--end-group', '-Wl,--wrap=__emutls_get_address','-lstdc++','-lm')
+        "$root/artifacts/sdk/full/libcrypto.a", '-lpthread','-Wl,--end-group', '-Wl,--wrap=__emutls_get_address,--wrap=_exit','-lstdc++','-lm')
     if ($env:VITA_NATIVE_HEAP) {
         if ($env:VITA_NATIVE_HEAP -cnotmatch '^[1-9][0-9]{0,2}$' -or [int]$env:VITA_NATIVE_HEAP -gt 256) {
             throw 'VitaNativeHeapMiB must be 1 to 256 or empty for the VitaSDK default'

@@ -9,6 +9,7 @@ if (!$Vita3KPath) { $Vita3KPath = "$SdkRoot/.tools/vita3k/Vita3K.exe" }
 $emulator = (Resolve-Path -LiteralPath $Vita3KPath).Path
 $log = Join-Path (Split-Path $emulator) portable/vita3k.log
 $evidence = [ordered]@{
+    BackgroundExit = @('Vita background allocation active at return')
     Threads = @('Thread and TLS OK main=(\d+) worker=(\d+)',
                 'ThreadPool and Task.Run overlap queue=(\d+) task=(\d+)',
                 'AsyncLocal, timer, await, result and exception OK',
@@ -20,7 +21,8 @@ $evidence = [ordered]@{
 }
 for ($pass = 1; $pass -le $Repeat; $pass++) {
     foreach ($project in $evidence.Keys) {
-        dotnet run --project "$SdkRoot/samples/$project" -c Release -p:VitaVerify=exit "-p:Vita3KPath=$emulator"
+        $folder = if ($project -eq 'BackgroundExit') { $PSScriptRoot } else { "$SdkRoot/samples" }
+        dotnet run --project "$folder/$project" -c Release -p:VitaVerify=exit "-p:Vita3KPath=$emulator"
         # run.ps1 checks this run's unique nonce and installed executable.
         $lines = Get-Content -LiteralPath $log -Tail 400
         $start = ($lines | Select-String 'VITA_VERIFY [0-9a-f]{32} managed-entry' | Select-Object -Last 1).LineNumber

@@ -61,3 +61,9 @@ Vita 用户态没有任意暂停线程并改写寄存器的公共接口。保留
 从 ports/vita 执行 `dotnet run --project tests/BackgroundExit -c Release "-p:VitaPortRoot=$pwd" -p:VitaVerify=exit "-p:Vita3KPath=$exe"`。程序创建一个持续分配的后台线程，确认已经分配 1024 次后从 Main 返回，不接入游戏、GXM 或音频。
 
 系统包 11.0.1-dev.1 在 Flipside 双人赛正常返回 5 ms 后报 invalid_access，ELF 地址 0x8100d06a 对应 GcAllocInternal 取得仿真 TLS 后的写操作。最小程序在 managed-exit 0 后 2 ms 复现，PC 0x81004984 对应 ThreadStore::SuspendAllThreads。两次 Vita3K 最后均打印退出码 0。原验证器只检查托管退出标记，会误判。现按本次随机标记限定日志范围，检查严重错误，退出测试等到模拟器报告进程退出。下一步修复 newlib 释放顺序。
+
+### 让内核回收仍被后台线程使用的 newlib 堆
+
+Full 的 TLS 实现在 Runtime/vita/Threads.cpp，用 malloc 和 memalign 保存每个线程的槽。VitaSDK 的 exit 调用 __call_exitprocs、清理标准 I/O，随后 _exit 先调用 _free_vita_newlib 再调用 sceKernelExitProcess。释放到进程真正停止之间仍可调度 GC、线程池和后台线程。只在 Full 的最终链接使用 `--wrap=_exit`。保留 exit、退出回调、stdio 清理与传入的退出码，最后直接请求内核终止进程，内存随进程释放。无需修改应用或重编 ILC、vita-full.a。其他运行时配置保持原样。
+
+2026-12-17 用上节最小程序分别保存两次生成的 VPK，使用独立的 Vita3K 便携版以 `Vita3K.exe --frontend sdl -z -l 1 <VPK>` 各重装启动 10 次。逐次检查 eboot 哈希、分配标记、managed-exit、进程退出与严重日志。旧包 10/10 出现 invalid_access，修复后 0/10。用 `arm-vita-eabi-objdump -d --disassemble=exit BackgroundExit.elf` 核对最后一次调用变为 __wrap__exit。执行 `./tests/threading.ps1` 两轮均通过，包括 BackgroundExit、ThreadPool 与 Task.Run、12 轮 GC、64 个短线程、256 个任务（和 4224）。未在实机测过。GitHub 已发布的 11.0.1-dev.1 尚不包含此修复，源码构建时用 `VitaPortRoot` 选择当前 ports/vita。
