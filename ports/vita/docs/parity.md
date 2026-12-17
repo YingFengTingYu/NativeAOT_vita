@@ -1,6 +1,6 @@
 # Vita 移植验收清单
 
-基准为 [NativeAOT_libnx d34f1d9b41a](https://github.com/YingFengTingYu/NativeAOT_libnx/tree/d34f1d9b41a49b7f1bd3a0450d3fe9b614ab11de/ports/libnx)。两边共用 dotnet/runtime 的 81b3306e17ccc2f3f29c7ffa492fa03a46fca299 起点。Vita 的产物、工具链、ABI 和设备验证独立。只在 codex/vita 备份，未授权合并或发布。
+基准为 [NativeAOT_libnx d34f1d9b41a](https://github.com/YingFengTingYu/NativeAOT_libnx/tree/d34f1d9b41a49b7f1bd3a0450d3fe9b614ab11de/ports/libnx)。两边共用 dotnet/runtime 的 81b3306e17ccc2f3f29c7ffa492fa03a46fca299 起点。Vita 的产物、工具链、ABI 和设备验证独立。开发分支为 codex/vita，预编译 SDK 的安装和验证见[工作负载说明](global.md)。
 
 | 范围 | 可复验的完成条件 | 当前证据与缺口 |
 |---|---|---|

@@ -4,7 +4,7 @@
 
 ## 安装到已有 .NET SDK
 
-`eng/bundle.ps1` 在 `artifacts/dist` 生成安装脚本、ZIP 和各自的 SHA-256 文件。审核并验证脚本，将同版 ZIP 与脚本放在一起。安装器也支持在对应预发布版已上传后自动下载固定版本。管理员 PowerShell 中执行一次 `./install-vita.ps1 -System`，新终端直接使用 `dotnet new vita -n Hello` 和 `dotnet publish Hello -c Release`。卸载用 `./install-vita.ps1 -System -Uninstall`。详见[全局安装和回归步骤](docs/global.md)。
+从 [11.0.1-dev.1 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.1) 下载 `install-vita.ps1` 和对应校验文件。验证脚本后，将该版本的 `NativeAOT_vita-11.0.1-dev.1-win-x64.zip` 放在脚本旁，或让安装脚本自动下载。私有仓库的自动下载需在当前终端登录 GitHub CLI 并具有仓库读取权限。管理员 PowerShell 中执行一次 `./install-vita.ps1 -System`，新终端直接使用 `dotnet new vita -n Hello` 和 `dotnet publish Hello -c Release`。卸载用 `./install-vita.ps1 -System -Uninstall`。详见[全局安装和回归步骤](docs/global.md)。
 
 ## 从本地 ZIP 开始
 

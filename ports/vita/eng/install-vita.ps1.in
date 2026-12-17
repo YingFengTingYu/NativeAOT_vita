@@ -88,7 +88,22 @@ try {
             $Archive = Join-Path $PSScriptRoot $file
             if (!(Test-Path -LiteralPath $Archive)) {
                 $Archive = Join-Path $stage $file
-                Invoke-WebRequest "https://github.com/YingFengTingYu/NativeAOT_vita/releases/download/vita-v$version/$file" -OutFile $Archive
+                $repo = 'YingFengTingYu/NativeAOT_vita'
+                $tag = "vita-v$version"
+                $manual = "Download $file from https://github.com/$repo/releases/tag/$tag and place it next to this installer."
+                try {
+                    Invoke-WebRequest "https://github.com/$repo/releases/download/$tag/$file" -OutFile $Archive
+                } catch {
+                    if ($_.Exception.Response.StatusCode -notin 401,403,404) { throw }
+                    # Private releases require the user's existing GitHub CLI login.
+                    $gh = Get-Command gh.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+                    if (!$gh) { throw "GitHub access is required. $manual" }
+                    try {
+                        & $gh.Source release download $tag --repo "github.com/$repo" --pattern $file --output $Archive --clobber
+                    } catch {
+                        throw "GitHub CLI download failed. $manual"
+                    }
+                }
             }
         }
         # Hold the file open until extraction is complete. The digest is part of the installer.

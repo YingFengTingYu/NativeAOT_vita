@@ -1,10 +1,15 @@
 
 # 在 Windows 安装 Vita workload
 
-从仓库的 ports/vita 运行 `./eng/bundle.ps1`，在 artifacts/dist 下交付四个文件。标签约定为 `vita-v11.0.1-dev.1`。请在上传之前检查分发权、工具链许可证及第三方声明。脚本将版本和 ZIP 的 SHA-256 固定在同一文件，支持本地离线安装。没有同名 ZIP 时才访问该标签。摘要文件可用于查错，请从可信来源获取安装器。
+从 [GitHub 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.1) 下载 install-vita.ps1 和同名 .sha256。私有仓库访问需要读取权限。若已在当前终端登录 GitHub CLI，脚本可通过 gh release download 获取 ZIP。也可通过已登录的浏览器下载 NativeAOT_vita-11.0.1-dev.1-win-x64.zip 到同一目录，实现离线安装。请从可信来源获取安装器，脚本内置固定版本和 ZIP 的 SHA-256。
+
+维护者可在 ports/vita 运行 `./eng/bundle.ps1` 重新打包。重打后哈希会变化，安装器和 ZIP 必须配套使用。
 
 ```powershell
 # 在含 ZIP 和脚本的文件夹，使用管理员 PowerShell 7.3+，.NET SDK 11.0.101 x64
+if ((Get-FileHash ./install-vita.ps1).Hash -ne ((Get-Content ./install-vita.ps1.sha256 -Raw) -split '\s+')[0]) {
+    throw 'Installer SHA-256 mismatch'
+}
 ./install-vita.ps1 -System
 # 之后可在普通终端使用
 dotnet workload list

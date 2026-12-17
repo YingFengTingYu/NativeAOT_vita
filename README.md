@@ -4,6 +4,30 @@
 
 Windows x64 上的 .NET 11 NativeAOT 移植实验。开发分支 `codex/vita` 从 [dotnet/runtime 81b3306](https://github.com/dotnet/runtime/commit/81b3306e17ccc2f3f29c7ffa492fa03a46fca299) 开始，与 NativeAOT_libnx 采用相同的上游提交。`net11.0-vita` 项目只需 C# 和项目文件，`dotnet publish` 生成 VPK，`dotnet run` 可在独立的 Vita3K 安装中部署和启动。默认使用从源码构建的完整 CoreLib、ARM32 NativeAOT 运行时及阻塞式 GC。已验证模拟器中的 Hello、受限堆、异常、终结器和部分设备接口，真机待测。
 
+## 安装预编译 SDK
+
+使用 Windows x64、PowerShell 7.3+、tar.exe 和 .NET SDK 11.0.101 x64。登录有此仓库读取权限的 GitHub 账号，打开 [11.0.1-dev.1 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.1)。下载 `install-vita.ps1` 及 `install-vita.ps1.sha256`。如本机未登录 GitHub CLI，再将 `NativeAOT_vita-11.0.1-dev.1-win-x64.zip` 放到脚本旁。请选择该预编译 ZIP，GitHub 自动生成的 Source code 只包含源码。
+
+在下载目录打开管理员 PowerShell，核对安装脚本并安装。脚本根据内置的 SHA-256 校验本地或下载的 ZIP。
+
+```powershell
+if ((Get-FileHash ./install-vita.ps1).Hash -ne ((Get-Content ./install-vita.ps1.sha256 -Raw) -split '\s+')[0]) {
+    throw 'Installer SHA-256 mismatch'
+}
+./install-vita.ps1 -System
+```
+
+新开普通 PowerShell 即可创建和发布应用，无需自行编译 runtime、ILC 或 VitaSDK。
+
+```powershell
+dotnet new vita -n Hello
+dotnet publish Hello -c Release
+```
+
+安装结果和移除方法见[工作负载说明](ports/vita/docs/global.md)。没有管理员权限时可用[独立安装](ports/vita/docs/bundle.md)。Vita3K 需要单独安装。
+
+## 从源码构建
+
 ```powershell
 Set-Location ports/vita
 ./eng/setup.ps1
