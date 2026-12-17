@@ -1,5 +1,26 @@
 # Vita3K 启动与验证
 
+## 使用系统工作负载
+
+系统安装的 SDK 不包含 Vita3K。将便携版模拟器放在当前用户可写的目录，在安装的 Vita3K.exe 旁创建 portable 目录。将 $exe 指向这份模拟器的绝对路径。在新建的 Hello 项目目录运行以下命令，无需加载 activate.ps1。
+
+```powershell
+dotnet run -c Release "-p:Vita3KPath=$exe" -p:VitaVerify=52ce8745
+```
+
+2026-12-17 在 MSI 版 .NET SDK 11.0.101 上验证。模板 Hello 的实际画面哈希为 52ce8745。使用同一系统 SDK，在 WindEngine fb0cbf5d 目录测试宿主及 GXM。
+
+```powershell
+dotnet run --project tests/VitaHost -c Release "-p:Vita3KPath=$exe" -p:VitaVerify=exit
+dotnet run --project tests/VitaGxm -c Release "-p:Vita3KPath=$exe" -p:VitaVerify=exit -p:GxmMemoryStress=true
+```
+
+宿主及后台缓存检查通过。需要从 CPU 读回 GPU 渲染结果时，测试使用 Vulkan、1 倍分辨率、double-buffer，并启用表面同步。在此版 Vita3K 的 portable/config.yml 中对应 `disable-surface-sync: false`。退出模拟器后修改测试配置。
+
+同一份 WIND00001 验证包在关闭表面同步时，首个像素为 00000000 并报告 Wrong GPU pixel。仅开启表面同步，首个像素即为预期的 ff0d0702，图集压力、场景复用、WindFX 和像素检查均通过，退出 0。恢复原配置后错误可复现。这项设置仅针对模拟器的 GPU 像素读回测试。
+
+## 使用源码树或独立安装
+
 在已完成 setup 的 Windows x64 环境从 ports/vita 运行。安装脚本只在需要模拟器时执行一次。使用 [Vita3K 官方 continuous Windows 归档](https://github.com/Vita3K/Vita3K/releases/tag/continuous)，下载时从同一发布页获取并核对 SHA-256。该版本随时间变化，可传入本地存档和固定哈希复现。不要把个人存档放在测试目录，重复运行会重新安装同一 Title ID。
 
 ```powershell
