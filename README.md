@@ -6,7 +6,7 @@ Windows x64 上的 .NET 11 NativeAOT 移植实验。开发分支 `codex/vita` �
 
 ## 安装预编译 SDK
 
-使用 Windows x64、PowerShell 7.3+、tar.exe 和 .NET SDK 11.0.101 x64。登录有此仓库读取权限的 GitHub 账号，打开 [11.0.1-dev.1 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.1)。下载 `install-vita.ps1` 及 `install-vita.ps1.sha256`。如本机未登录 GitHub CLI，再将 `NativeAOT_vita-11.0.1-dev.1-win-x64.zip` 放到脚本旁。请选择该预编译 ZIP，GitHub 自动生成的 Source code 只包含源码。
+使用 Windows x64、PowerShell 7.3+、tar.exe 和 .NET SDK 11.0.101 x64。从 [11.0.1-dev.1 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.1) 下载 [install-vita.ps1](https://github.com/YingFengTingYu/NativeAOT_vita/releases/download/vita-v11.0.1-dev.1/install-vita.ps1) 和 [校验文件](https://github.com/YingFengTingYu/NativeAOT_vita/releases/download/vita-v11.0.1-dev.1/install-vita.ps1.sha256) 到同一目录。安装器会自动下载预编译 SDK，不需要登录 GitHub 或安装 GitHub CLI。离线安装时可先把 [Windows x64 SDK ZIP](https://github.com/YingFengTingYu/NativeAOT_vita/releases/download/vita-v11.0.1-dev.1/NativeAOT_vita-11.0.1-dev.1-win-x64.zip) 放在脚本旁。
 
 在下载目录打开管理员 PowerShell，核对安装脚本并安装。脚本根据内置的 SHA-256 校验本地或下载的 ZIP。
 
