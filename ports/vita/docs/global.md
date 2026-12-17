@@ -73,3 +73,41 @@ if ((Get-FileHash "$dir/install-vita.ps1").Hash -ne ((Get-Content "$dir/install-
 ```
 
 文件版全局安装、损坏文件拒绝、模板、Hello 发布及卸载均通过。01:44:23 完成独立 ZIP 安装回归，23 次 Vita3K 安装与运行断言通过，多项目与传递 NuGet、net11.0 和 netstandard2.1 实现程序集均通过。日志仍有 VitaSDK 静态链接的枚举宽度告警和部分标准库的 IL2026 裁剪告警。未公开上传产物，未修改系统 MSI 注册。
+
+## 预发行版 11.0.1-dev.2 验收
+
+2026-12-17 从 `codex/vita` 的 `50f7d8271cc` 发布 [vita-v11.0.1-dev.2](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.2)。四个上传文件均核对 GitHub 返回的大小和 SHA-256。发布后通过公开下载地址匿名获取四个文件，逐一验证与本地相同。
+
+```text
+9914585156331B22F9A9492825B883E7E6A9960F3C9FAF95DC4D24391F67A89D  install-vita.ps1
+AD1991FBBD3B134B0AAEA3369C023D0D69D49BA3DD4B6BA0722F21794116550D  NativeAOT_vita-11.0.1-dev.2-win-x64.zip
+```
+
+在 Windows x64 的 ports/vita 下打包并验证。重新打包时以配套生成的校验文件为准。
+
+```powershell
+$dist = "$PWD/artifacts/dist-release-dev2"
+./eng/bundle.ps1 -Output $dist
+./tests/bundle.ps1 -Archive "$dist/NativeAOT_vita-11.0.1-dev.2-win-x64.zip"
+```
+
+全新安装通过 917 个文件校验、双文件模板、Hello VPK、项目引用及传递 NuGet 依赖的发布。与上一版比较，ILC、VitaSDK 归档、ARM32 静态库和托管框架文件的摘要不变。Full 配置在最终链接时应用退出修复。
+
+另使用独立的文件版 SDK 副本。令 `$cli` 为该副本目录，`$old` 为 dev.1 安装器和配套压缩包所在目录，`$exe` 为专用的 Vita3K 可执行文件路径。
+
+```powershell
+& "$old/install-vita.ps1" -DotNetRoot $cli
+& "$dist/install-vita.ps1" -DotNetRoot $cli
+$env:DOTNET_ROOT = $cli
+$env:PATH = "$cli;$env:PATH"
+$env:VitaPortRoot = $null
+dotnet workload list
+dotnet new vita -n ReleaseHello
+$port = dotnet msbuild ReleaseHello/ReleaseHello.csproj -nologo -getProperty:VitaPortRoot
+dotnet publish ReleaseHello -c Release
+foreach ($sample in 'tests/BackgroundExit', "$port/samples/Threads", "$port/samples/ConcurrentGC", "$port/samples/ThreadStress") {
+    dotnet run --project $sample -c Release -p:VitaVerify=exit "-p:Vita3KPath=$exe"
+}
+```
+
+故障测试在升级前分别向新版脚本传入旧 ZIP、用 `[IO.File]::OpenRead` 锁住旧模板文件直到升级失败。前者拒绝不匹配的摘要，后者恢复旧登记及清单。解锁后升级成功，旧模板和包已移走，MSBuild 自动选中了 dev.2。在临时目录使用上述四个项目的副本运行，确认后台分配返回后进程正常退出、ThreadPool 与 Task.Run 并发、12 轮 GC、64 个短线程和 256 个任务求和 4224。反汇编 BackgroundExit.elf 的 exit 确认最终调用 __wrap__exit。使用同一升级副本运行 WindEngine 的 VitaGxm 压力测试和 VitaHost，26 项图形检查与宿主回归通过。未更改系统安装。本轮未在系统 MSI 登记路径上实际升级，也未测试 PS Vita 实机。
