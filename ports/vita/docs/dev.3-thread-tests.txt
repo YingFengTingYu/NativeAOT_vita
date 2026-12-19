@@ -1,0 +1,40 @@
+VitaSDK native
+
+[23:21:11.066] |I| [main]: Vita3K v0.2.1 4696-e2d52ccf8
+[23:21:12.161] |I| [export_sceClibPrintf]: native-thread handler=40000015 start=1 exit=1 ran=1 wait=0 status=73 delete=0
+[23:21:12.170] |I| [sdl_frontend::run]: The app exited with code 0
+
+NativeThreads, installed dev.3 bundle
+
+[23:19:20.999] |I| [main]: Vita3K v0.2.1 4696-e2d52ccf8
+[23:19:25.640] |I| [export_sceClibPrintf]: VITA_VERIFY 7617b6eaa6ca45b097241ce0b9274f61 managed-entry
+[23:19:25.768] |I| [export_sceClibPrintf]: Native entry and delegate overlap, TLS and 4 collections OK
+[23:19:26.606] |I| [export_sceClibPrintf]: 102 nested VitaSDK notifications and managed GC worker OK
+[23:19:26.606] |I| [export_sceClibPrintf]: 34 kernel exits, 16 UID restarts, managed Join and TLS root reclamation OK
+[23:19:26.607] |I| [export_sceClibPrintf]: VITA_VERIFY 7617b6eaa6ca45b097241ce0b9274f61 managed-exit 0
+[23:19:26.623] |I| [sdl_frontend::run]: The app exited with code 0
+
+Thread suite, -Repeat 2
+
+PASS Vita3K NAOT00038 installed executable, managed-entry, managed-exit 0
+PASS Vita3K NAOT00010 installed executable, managed-entry, managed-exit 0
+PASS Vita3K NAOT00011 installed executable, managed-entry, managed-exit 0
+PASS Vita3K NAOT00039 installed executable, managed-entry, managed-exit 0
+PASS Vita3K NAOT00012 installed executable, managed-entry, managed-exit 0
+PASS Vita3K NAOT00038 installed executable, managed-entry, managed-exit 0
+PASS Vita3K NAOT00010 installed executable, managed-entry, managed-exit 0
+PASS Vita3K NAOT00011 installed executable, managed-entry, managed-exit 0
+PASS Vita3K NAOT00039 installed executable, managed-entry, managed-exit 0
+PASS Vita3K NAOT00012 installed executable, managed-entry, managed-exit 0
+
+NativeThreads ELF symbols
+81004d20 T RuntimeThreadShutdown(void*)
+81028394 t (anonymous namespace)::OnThreadExit(int, int, int, void*)
+81028454 T RhpGetThunkData
+81028494 T vita_enable_native_thread_callbacks
+81028700 T RhpGetThunkDataBlockAddress
+810b0500 T sceKernelCheckCallback
+810b05c0 T sceKernelNotifyCallback
+810b0680 T sceKernelCreateThread
+810b06f0 T sceKernelRegisterThreadEventHandler
+8111c38c b vita_enable_native_thread_callbacks::installationLock

@@ -111,3 +111,20 @@ foreach ($sample in 'tests/BackgroundExit', "$port/samples/Threads", "$port/samp
 ```
 
 故障测试在升级前分别向新版脚本传入旧 ZIP、用 `[IO.File]::OpenRead` 锁住旧模板文件直到升级失败。前者拒绝不匹配的摘要，后者恢复旧登记及清单。解锁后升级成功，旧模板和包已移走，MSBuild 自动选中了 dev.2。在临时目录使用上述四个项目的副本运行，确认后台分配返回后进程正常退出、ThreadPool 与 Task.Run 并发、12 轮 GC、64 个短线程和 256 个任务求和 4224。反汇编 BackgroundExit.elf 的 exit 确认最终调用 __wrap__exit。使用同一升级副本运行 WindEngine 的 VitaGxm 压力测试和 VitaHost，26 项图形检查与宿主回归通过。未更改系统安装。本轮未在系统 MSI 登记路径上实际升级，也未测试 PS Vita 实机。
+
+## 11.0.1-dev.3 验收
+
+本次以 Windows x64、.NET SDK 11.0.101 和 Vita3K 0.2.1 4696-e2d52ccf8 验证。基于 dev.2 校验并复用未改动的 ILC、JIT 和 CoreLib，重新构建 Full 运行时及 Vita.dll。以下脚本在 `ports/vita` 下运行。打包和全局安装测试建议设置较短的临时路径，避免 VitaSDK 的 GCC 在过深的目录中找不到头文件。
+
+```powershell
+./tests/native-thread.ps1
+./tests/threading.ps1 -Repeat 2
+./tests/bundle.ps1
+./tests/global.ps1
+# 在独立安装的 SDK 目录激活环境后运行
+dotnet run --project samples/NativeThreads -c Release -p:VitaVerify=exit
+```
+
+原生探针生成 `artifacts/native-thread/Thread.vpk`，需单独用 Vita3K 安装运行。托管线程套件每轮运行五个程序，两轮均正常退出。独立安装验证了 919 个文件、模板、多项目引用及传递 NuGet 依赖。文件版 CLI 验证了损坏包拒绝、模板、发布和卸载，也用已安装的 dev.2 副本验证了升级。尚未验证 dev.1 直接升级、系统 MSI 注册和真机。可用线程及退出事件的限制见[线程说明](threading.md)。
+
+[本次原生与托管日志](dev.3-thread-tests.txt)仅保留客体输出、线程测试结果及相关 ELF 符号。
