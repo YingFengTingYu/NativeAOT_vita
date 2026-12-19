@@ -1,5 +1,5 @@
 #requires -Version 7.3
-param([string]$Archive = "$PSScriptRoot/../artifacts/dist/NativeAOT_vita-11.0.1-dev.2-win-x64.zip",
+param([string]$Archive = "$PSScriptRoot/../artifacts/dist/NativeAOT_vita-11.0.1-dev.3-win-x64.zip",
       [string]$EmulatorArchive, [string]$EmulatorSha256)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true

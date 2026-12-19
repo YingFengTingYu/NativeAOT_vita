@@ -10,8 +10,8 @@ $PSNativeCommandUseErrorActionPreference = $true
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
     throw 'Use Windows x64 PowerShell 7.3 or newer.'
 }
-$version = '11.0.1-dev.2'
-$previousVersion = '11.0.1-dev.1'
+$version = '11.0.1-dev.3'
+$upgradeFrom = @('11.0.1-dev.1', '11.0.1-dev.2')
 $sha = '@ARCHIVE_SHA256@'
 $band = '11.0.100'
 if ($System) {
@@ -67,12 +67,14 @@ if ($msi) {
     }
 } elseif (Test-Path -LiteralPath "$root\$($paths.Record)") {
     $value = [IO.File]::ReadAllText("$root\$($paths.Record)")
-    if ($value -ceq "$owner $version") { $installed = $version }
-    elseif ($value -ceq "$owner $previousVersion") { $installed = $previousVersion }
-    else { throw 'Unmanaged Vita registration.' }
+    foreach ($candidate in $upgradeFrom + $version) {
+        if ($value -ceq "$owner $candidate") { $installed = $candidate; break }
+    }
+    if (!$installed) { throw 'Unmanaged Vita registration.' }
 }
 # Only upgrade a known, installer-owned layout. Never infer paths from a registry value.
-$upgrade = $installed -ceq $previousVersion -and !$Uninstall
+$previousVersion = $upgradeFrom | Where-Object { $_ -ceq $installed }
+$upgrade = [bool]$previousVersion -and !$Uninstall
 if ($installed -and $installed -cne $version -and !$upgrade) {
     throw "Uninstall Vita $installed with its own installer first."
 }

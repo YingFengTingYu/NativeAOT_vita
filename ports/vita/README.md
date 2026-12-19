@@ -4,9 +4,9 @@
 
 ## 安装到已有 .NET SDK
 
-从 [11.0.1-dev.2 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.2) 下载 `install-vita.ps1` 和对应校验文件。脚本会自动下载并校验 SDK，无需 GitHub 账号或 GitHub CLI。离线安装时将 `NativeAOT_vita-11.0.1-dev.2-win-x64.zip` 放在脚本旁。验证安装脚本后，在管理员 PowerShell 中执行一次 `./install-vita.ps1 -System`，新终端直接使用 `dotnet new vita -n Hello` 和 `dotnet publish Hello -c Release`。卸载用 `./install-vita.ps1 -System -Uninstall`。详见[全局安装和回归步骤](docs/global.md)。
+从 [11.0.1-dev.3 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.3) 下载 `install-vita.ps1` 和对应校验文件。脚本会自动下载并校验 SDK，无需 GitHub 账号或 GitHub CLI。离线安装时将 `NativeAOT_vita-11.0.1-dev.3-win-x64.zip` 放在脚本旁。验证安装脚本后，在管理员 PowerShell 中执行一次 `./install-vita.ps1 -System`，新终端直接使用 `dotnet new vita -n Hello` 和 `dotnet publish Hello -c Release`。卸载用 `./install-vita.ps1 -System -Uninstall`。详见[全局安装和回归步骤](docs/global.md)。
 
-11.0.1-dev.2 修复了后台线程在应用退出时访问已释放内存的问题，并加强了 Vita3K 退出检查。由上一版安装器安装的 11.0.1-dev.1 可以直接运行新版安装器升级。升级前关闭正在构建的项目，升级后重新发布应用，已有 VPK 不会自动更新。
+11.0.1-dev.3 新增可选的原生用户线程回调支持。启动原生工作线程前调用 `Vita.NativeThread.EnableCallbacks()`，并检查返回值。由配套安装器安装的 11.0.1-dev.1 和 11.0.1-dev.2 均可直接升级。升级前关闭正在构建的项目，升级后重新发布应用，已有 VPK 不会自动更新。
 
 ## 从本地 ZIP 开始
 
@@ -90,22 +90,25 @@ static class Program
 
 ## 托管多线程
 
-默认运行时可直接使用 `Thread`、`ThreadPool.QueueUserWorkItem`、`Task.Run`、`Task.Delay` 和 `await`。工作线程默认栈为 512 KiB，可通过 Thread 构造函数指定大小。终结器栈为 256 KiB。线程、栈和内核对象均占用 Vita 资源，请优先复用线程池。下面三条命令在激活后的 SDK 目录执行。
+默认运行时可直接使用 `Thread`、`ThreadPool.QueueUserWorkItem`、`Task.Run`、`Task.Delay` 和 `await`。工作线程默认栈为 512 KiB，可通过 Thread 构造函数指定大小。终结器栈为 256 KiB。线程、栈和内核对象均占用 Vita 资源，请优先复用线程池。下面的命令在激活后的 SDK 目录执行。
 
 ```powershell
 dotnet run --project samples/Threads -c Release -p:VitaVerify=exit
 dotnet run --project samples/ConcurrentGC -c Release -p:VitaVerify=exit
 dotnet run --project samples/ThreadStress -c Release -p:VitaVerify=exit
+dotnet run --project samples/NativeThreads -c Release -p:VitaVerify=exit
 ```
 
 [线程示例](samples/Threads/Program.cs)检查线程池与任务能否同时工作，并验证异步上下文与异常传播。[循环测试](samples/ConcurrentGC/Program.cs)和[压力测试](samples/ThreadStress/Program.cs)验证回收、同步及退出。GC 会等待托管循环检查点和线程模式转换。不要在抑制 GC 转换的原生调用中长时间阻塞。详见[测试记录与限制](docs/threading.md)。
+
+[原生线程示例](samples/NativeThreads/Program.cs)使用 `Native.sceKernelCreateThread` 直接调用 `[UnmanagedCallersOnly]` 方法和委托。在启动这些线程前，必须确认 `NativeThread.EnableCallbacks()` 返回 0。此选项在进程内持续有效，仅支持栈空间充足、可阻塞、正常退出且在原线程交付内核 EXIT 事件的用户线程。保留委托到线程结束，回调正常返回。GXM 显示队列仍应使用 `GxmDisplayQueue` 的原生回调。
 
 ## 运行时和绑定范围
 
 - ILC 目标为 Vita ARM32。Cortex-A9 使用 Thumb-2、VFPv3、NEON 和硬浮点 ABI。发布会检查 SDIV、UDIV 和不兼容的重定位。
 - 完整 CoreLib、TypeLoader 和 Reflection.Execution 从固定上游源码构建。VitaSDK 编译本机运行时、线程和内存适配层。采用单堆、阻塞式 Workstation GC，保守扫描栈根。已验证[静态根和泛型](samples/FullHeap/Program.cs)、[16 MiB 受限堆和分配失败恢复](samples/HeapLimit/Program.cs)、[异常](samples/Exceptions/Program.cs)及[终结器](samples/Finalizers/Program.cs)。
 - 绑定覆盖固定 VitaSDK 下 144 个用户态头和 28 个共享头。2,309 个函数及一个变量地址通过托管引用和 ELF 符号检查。6 个 C 可变参数函数仅提供固定字符串桥。详见[绑定与 ABI](docs/sdk.md)及[入口清单](bindings/sdk.tsv)。
-- 使用静态链接和裁剪后的反射元数据。目前支持主线程和运行时创建的线程。未支持外部原生线程直接回调托管代码、硬件异常转发、动态代码或完整 Unix PAL。编译使用 .NET 11.0.1 标准引用集和 Vita.dll，涉及系统调用的成员需按实际运行结果判断。链接器会提示 CLR 内部 32 位枚举与 VitaSDK 短枚举的差异，SDK 侧 ABI 有独立测试。
+- 使用静态链接和裁剪后的反射元数据。未支持任意系统线程回调、硬件异常转发、动态代码或完整 Unix PAL。编译使用 .NET 11.0.1 标准引用集和 Vita.dll，涉及系统调用的成员需按实际运行结果判断。链接器会提示 CLR 内部 32 位枚举与 VitaSDK 短枚举的差异，SDK 侧 ABI 有独立测试。
 - 已验证 CPU 模型和 Vita3K，尚未验证真机。所有入口可链接不代表每个系统模块都能在模拟器或任意固件使用。精简的 `VitaRuntime=Bootstrap` 仅用于早期移植回归。
 
 ## 从源码构建

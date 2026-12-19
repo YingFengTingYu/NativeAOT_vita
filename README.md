@@ -6,9 +6,9 @@ Windows x64 上的 .NET 11 NativeAOT 移植实验。开发分支 `codex/vita` �
 
 ## 安装预编译 SDK
 
-使用 Windows x64、PowerShell 7.3+、tar.exe 和 .NET SDK 11.0.101 x64。从 [11.0.1-dev.2 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.2) 下载 [install-vita.ps1](https://github.com/YingFengTingYu/NativeAOT_vita/releases/download/vita-v11.0.1-dev.2/install-vita.ps1) 和 [校验文件](https://github.com/YingFengTingYu/NativeAOT_vita/releases/download/vita-v11.0.1-dev.2/install-vita.ps1.sha256) 到同一目录。安装器会自动下载预编译 SDK，不需要登录 GitHub 或安装 GitHub CLI。离线安装时可先把 [Windows x64 SDK ZIP](https://github.com/YingFengTingYu/NativeAOT_vita/releases/download/vita-v11.0.1-dev.2/NativeAOT_vita-11.0.1-dev.2-win-x64.zip) 放在脚本旁。
+使用 Windows x64、PowerShell 7.3+、tar.exe 和 .NET SDK 11.0.101 x64。从 [11.0.1-dev.3 预发行版](https://github.com/YingFengTingYu/NativeAOT_vita/releases/tag/vita-v11.0.1-dev.3) 下载 [install-vita.ps1](https://github.com/YingFengTingYu/NativeAOT_vita/releases/download/vita-v11.0.1-dev.3/install-vita.ps1) 和 [校验文件](https://github.com/YingFengTingYu/NativeAOT_vita/releases/download/vita-v11.0.1-dev.3/install-vita.ps1.sha256) 到同一目录。安装器会自动下载预编译 SDK，不需要登录 GitHub 或安装 GitHub CLI。离线安装时可先把 [Windows x64 SDK ZIP](https://github.com/YingFengTingYu/NativeAOT_vita/releases/download/vita-v11.0.1-dev.3/NativeAOT_vita-11.0.1-dev.3-win-x64.zip) 放在脚本旁。
 
-11.0.1-dev.2 修复了后台线程在应用退出时访问已释放内存的问题，并加强了 Vita3K 退出检查。由上一版安装器安装的 11.0.1-dev.1 可以直接运行新版安装器升级。升级前关闭正在构建的项目，升级后重新发布应用，已有 VPK 不会自动更新。
+11.0.1-dev.3 新增可选的原生用户线程回调支持。启动原生工作线程前调用 `Vita.NativeThread.EnableCallbacks()`，并检查返回值。由配套安装器安装的 11.0.1-dev.1 和 11.0.1-dev.2 均可直接升级。升级前关闭正在构建的项目，升级后重新发布应用，已有 VPK 不会自动更新。
 
 在下载目录打开管理员 PowerShell，核对安装脚本并安装。脚本根据内置的 SHA-256 校验本地或下载的 ZIP。
 
