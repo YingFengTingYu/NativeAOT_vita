@@ -15,6 +15,9 @@ $evidence = [ordered]@{
                 'AsyncLocal, timer, await, result and exception OK',
                 'Cancellation, WaitAny, WaitAll and registered wait OK')
     ConcurrentGC = @('ConcurrentGC worker entered','ConcurrentGC 12 collections completed')
+    NativeThreads = @('Native entry and delegate overlap, TLS and 4 collections OK',
+                      '102 nested VitaSDK notifications and managed GC worker OK',
+                      '34 kernel exits, 16 UID restarts, managed Join and TLS root reclamation OK')
     ThreadStress = @('3 workers, 3072 arrays, 24 GC requests and lock OK',
                      '64 fresh threads, isolated TLS and kernel retirement OK',
                      '256 tasks, sum=4224, pool=[1-9]\d*, processors=[1-9]\d*')
