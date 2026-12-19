@@ -54,7 +54,33 @@ Vita 用户态没有任意暂停线程并改写寄存器的公共接口。保留
 
 ./tests/vita3k.ps1 和带模拟器的 ./tests/bundle.ps1 均包含上述三个样例。源码回归还通过了 ./tests/full.ps1 -ReuseRuntime、./tests/memory.ps1、./tests/collector.ps1 -ReuseRuntime、./tests/smoke.ps1、./tests/heap.ps1 和 ./tests/sdk-imports.ps1。
 
-作用范围是默认完整 CoreLib、单堆阻塞式回收以及主线程和运行时创建的线程。默认工作线程栈 512 KiB，最小 64 KiB，按 4 KiB 对齐，终结器栈 256 KiB。未接入外部原生线程的 TLS 生命周期，不能从这类线程回调托管代码。内核线程名在创建时确定，运行中重命名不受支持。未实现硬件异常转发和任意位置抢占挂起。模拟器无法给出可靠的物理核利用率或真实硬件时序。尚未实机验证。
+上述测试覆盖默认完整 CoreLib、单堆阻塞式回收以及主线程和运行时创建的线程。默认工作线程栈 512 KiB，最小 64 KiB，按 4 KiB 对齐，终结器栈 256 KiB。内核线程名在创建时确定，运行中重命名不受支持。未实现硬件异常转发和任意位置抢占挂起。模拟器无法给出可靠的物理核利用率或真实硬件时序。尚未实机验证。
+
+## 从原生用户线程回调托管代码
+
+从 11.0.1-dev.3 起，Full 运行时提供 `Vita.NativeThread.EnableCallbacks()`。在创建原生工作线程前由主线程调用。返回 0 表示启用成功，可重复调用。负值为 VitaSDK 登记错误，此时不要从原生线程进入托管代码。默认不开启。登记在整个进程中保留，退出回调不会被提前移除。
+
+[完整 C# 示例](../samples/NativeThreads/Program.cs)通过 `Native.sceKernelCreateThread` 传入 `[UnmanagedCallersOnly]` 函数指针或 `Marshal.GetFunctionPointerForDelegate` 的返回值。启动参数由内核复制，指向的内存仍须由调用方管理。委托要用 `GC.KeepAlive` 保活至最后一次使用。回调自行处理异常并正常返回，调用方负责等待和删除内核线程。
+
+仅限能阻塞、栈足够且由内核在原线程派发 EXIT 事件的普通用户线程。样例使用 512 KiB。不要对有托管栈帧的线程调用直接退出或强制终止接口，不要从线程事件处理器、无退出通知的系统线程、实时音频或 GXM 显示队列回调进入托管代码。未经启用就直接进入可能终止进程。真机上的事件分发、栈余量和调度仍需验证。
+
+VitaSDK 的 `psp2/kernel/threadmgr/thread.h` 规定进程级事件的目标为 `0x10027`。仅在登记 EXIT 成功后，外部线程首次访问 GCC emutls 才创建独立状态。ARM 委托跳板可能比反向 P/Invoke 更早访问 TLS。首次进入托管时由 NativeAOT 将线程加入 ThreadStore。退出通知先调用 `RuntimeThreadShutdown`，在 TLS 有效时完成托管退出通知、释放分配上下文并移出 ThreadStore，再移除内核 UID 记录并释放 TLS。未进入托管的 emutls 用户只需释放槽。主线程和 CLR 自建线程仍沿用原生命周期。
+
+### 开发者复验
+
+在源码树的 `ports/vita` 使用独立便携版 Vita3K。原生探针只需 VitaSDK，不链接 CLR。
+
+```powershell
+./tests/native-thread.ps1
+./.tools/vita3k/Vita3K.exe --frontend sdl -z -l 1 ./artifacts/native-thread/Thread.vpk
+. ./activate.ps1
+dotnet run --project samples/NativeThreads -c Release -p:VitaVerify=exit
+./tests/threading.ps1 -Repeat 2
+```
+
+2026-12-19 在 Vita3K 4696-e2d52ccf8 上，原生探针记录 `start=1 exit=1 ran=1 wait=0 status=73 delete=0`。事件处理器在目标线程执行并可短暂等待。模拟器把 `_sceKernelGetThreadInfo` 标为 STUB，探针只验证所用栈地址位于返回区间内。
+
+NAOT00039 的静态入口与捕获变量的委托同时在两个内核线程执行，主线程发起 4 次回收。共验证 34 次正常退出，其中 16 次重启同一 UID，逐次检查新建的托管线程、ThreadStatic 初值、内核返回值、Join 和 IsAlive。另经 `sceKernelNotifyCallback` 和 `sceKernelCheckCallback` 完成 102 次嵌套回调，托管工作线程同时请求回收。末尾通过弱引用检查所有线程本地数组可回收。托管返回码和进程退出码均为 0。
 
 ## 后台分配与进程退出
 
