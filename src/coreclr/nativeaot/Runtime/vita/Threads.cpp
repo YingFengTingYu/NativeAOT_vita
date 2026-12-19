@@ -10,7 +10,7 @@ extern "C" {
 #include "pal_time.h"
 }
 
-void ShutdownVitaThread();
+void ShutdownVitaThread(bool external);
 
 // The ARM RhCommonStub stores the delegate context here before branching
 // to the managed reverse P/Invoke stub. Use the same emutls as managed TLS.
@@ -50,33 +50,62 @@ namespace
         SceUID id;
         Slot* slots;
         State* next;
+        bool external;
     };
 
     State mainState;
     State* threads;
     uint64_t retiredTime;
     unsigned char registryLock;
+    bool callbacksEnabled;
 
     struct Guard
     {
-        Guard()
+        unsigned char& lock;
+        explicit Guard(unsigned char& target = registryLock) : lock(target)
         {
-            while (__atomic_test_and_set(&registryLock, __ATOMIC_ACQUIRE))
+            while (__atomic_test_and_set(&lock, __ATOMIC_ACQUIRE))
                 if (sceKernelDelayThread(1) < 0)
                     abort();
         }
-        ~Guard() { __atomic_clear(&registryLock, __ATOMIC_RELEASE); }
+        ~Guard() { __atomic_clear(&lock, __ATOMIC_RELEASE); }
     };
 
-    State* Current()
+    // The owner is the only thread that can retire its State. Other threads
+    // (CPU sampling) must keep the registry lock for the full traversal.
+    State* Find(SceUID id)
     {
-        SceUID id = sceKernelGetThreadId();
         Guard guard;
         for (State* s = threads; s; s = s->next)
             if (s->id == id)
                 return s;
-        // Foreign threads have no runtime-managed lifetime or TLS teardown.
-        abort();
+        return nullptr;
+    }
+
+    void Register(State* state)
+    {
+        Guard guard;
+        state->next = threads;
+        threads = state;
+    }
+
+    State* Current()
+    {
+        SceUID id = sceKernelGetThreadId();
+        if (State* state = Find(id))
+            return state;
+
+        // First TLS access can precede the managed reverse P/Invoke prolog
+        // (notably the ARM delegate thunk). Never publish TLS without an exit
+        // handler, or a recycled kernel UID could inherit the previous thread.
+        if (id < 0 || !__atomic_load_n(&callbacksEnabled, __ATOMIC_ACQUIRE))
+            abort();
+        State* state = static_cast<State*>(malloc(sizeof(State)));
+        if (!state)
+            abort();
+        *state = {id, nullptr, nullptr, true};
+        Register(state);
+        return state;
     }
 
     uint64_t RunningTime(SceUID id)
@@ -86,30 +115,11 @@ namespace
         return sceKernelGetThreadInfo(id, &info) < 0 ? 0 : info.runClocks;
     }
 
-    struct Start
+    void Retire(State& state)
     {
-        BackgroundCallback callback;
-        void* context;
-    };
-
-    int Worker(SceSize size, void* args)
-    {
-        if (size != sizeof(Start))
-            abort();
-        Start start = *static_cast<Start*>(args);
-        State state = {sceKernelGetThreadId(), nullptr, nullptr};
-        if (state.id < 0)
-            abort();
-        {
-            Guard guard;
-            state.next = threads;
-            threads = &state;
-        }
-        uint32_t status = start.callback(start.context);
-
         // Run exit callbacks and release the allocation context while all TLS
         // is still live. The runtime takes the ThreadStore lock internally.
-        ShutdownVitaThread();
+        ShutdownVitaThread(state.external);
         {
             Guard guard;
             retiredTime += RunningTime(state.id);
@@ -125,6 +135,47 @@ namespace
             free(slot->value);
             free(slot);
         }
+    }
+
+    int OnThreadExit(SceInt32 event, SceUID id, SceInt32, void*)
+    {
+        if (event != SCE_KERNEL_THREAD_EVENT_TYPE_EXIT)
+            return 0;
+        // Never access another thread's TLS outside the registry lock.
+        if (sceKernelGetThreadId() != id)
+        {
+            if (Find(id))
+                abort();
+            return 0;
+        }
+        State* state = Find(id);
+        // Most kernel threads never use emutls. Runtime workers retire before
+        // sceKernelExitDeleteThread and own a stack, not a heap, State.
+        if (state && state->external)
+        {
+            Retire(*state);
+            free(state);
+        }
+        return 0;
+    }
+
+    struct Start
+    {
+        BackgroundCallback callback;
+        void* context;
+    };
+
+    int Worker(SceSize size, void* args)
+    {
+        if (size != sizeof(Start))
+            abort();
+        Start start = *static_cast<Start*>(args);
+        State state = {sceKernelGetThreadId(), nullptr, nullptr, false};
+        if (state.id < 0)
+            abort();
+        Register(&state);
+        uint32_t status = start.callback(start.context);
+        Retire(state);
         // The Vita kernel reclaims both the stack and thread UID on exit.
         sceKernelExitDeleteThread(status);
         abort();
@@ -159,6 +210,25 @@ bool InitializeVitaThreads()
     mainState.id = sceKernelGetThreadId();
     threads = &mainState;
     return mainState.id >= 0;
+}
+
+extern "C" int32_t vita_enable_native_thread_callbacks()
+{
+    // VitaSDK kernel/threadmgr/thread.h specifies 0x10027 for the current
+    // process. This registration lives for the rest of the process, including
+    // native-only intervals between callbacks on the same thread.
+    // Do not hold the TLS registry lock across a kernel registration call.
+    static unsigned char installationLock;
+    Guard guard(installationLock);
+    if (!__atomic_load_n(&callbacksEnabled, __ATOMIC_ACQUIRE))
+    {
+        SceUID handler = sceKernelRegisterThreadEventHandler(".NET Native Exit", 0x10027,
+            SCE_KERNEL_THREAD_EVENT_TYPE_EXIT, OnThreadExit, nullptr);
+        if (handler < 0)
+            return handler;
+        __atomic_store_n(&callbacksEnabled, true, __ATOMIC_RELEASE);
+    }
+    return 0;
 }
 
 extern "C" void* __wrap___emutls_get_address(const Descriptor* descriptor)

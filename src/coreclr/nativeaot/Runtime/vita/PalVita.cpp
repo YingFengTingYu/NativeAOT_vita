@@ -142,8 +142,11 @@ void PalAttachThread(void* thread)
     attached = thread;
 }
 
-void ShutdownVitaThread()
+void ShutdownVitaThread(bool external)
 {
+    // A native library may have used GCC emutls without entering managed code.
+    if (external && !attached)
+        return;
     if (!attached)
         abort();
     RuntimeThreadShutdown(attached);
